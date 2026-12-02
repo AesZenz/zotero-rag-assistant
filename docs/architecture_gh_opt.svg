@@ -27,25 +27,25 @@
   <line x1="465" y1="60" x2="595" y2="490" stroke="#b4b2a9" stroke-width="0.75" stroke-dasharray="4 3" marker-end="url(#arr)"/>
 
   <!-- INGESTION  col A  y=90..260 -->
-  <text x="55" y="83" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">INGESTION</text>
+  <text x="55" y="83" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">INGESTION</text>
   <rect x="40" y="90" width="310" height="170" rx="10" fill="#e1f5ee" stroke="#0f6e56" stroke-width="0.75"/>
   <text x="195" y="108" text-anchor="middle" font-size="12" font-weight="600" fill="#085041">src/ingestion/</text>
 
   <rect x="54" y="118" width="132" height="44" rx="6" fill="#9fe1cb" stroke="#0f6e56" stroke-width="0.75"/>
   <text x="120" y="135" text-anchor="middle" font-size="12" font-weight="600" fill="#085041">pdf_parser.py</text>
-  <text x="120" y="151" text-anchor="middle" font-size="10" fill="#0f6e56">PyMuPDF extraction</text>
+  <text x="120" y="151" text-anchor="middle" font-size="10" fill="#05392e">PyMuPDF extraction</text>
 
   <rect x="198" y="118" width="138" height="44" rx="6" fill="#9fe1cb" stroke="#0f6e56" stroke-width="0.75"/>
   <text x="267" y="135" text-anchor="middle" font-size="12" font-weight="600" fill="#085041">chunker.py</text>
-  <text x="267" y="151" text-anchor="middle" font-size="10" fill="#0f6e56">tiktoken 512/50</text>
+  <text x="267" y="151" text-anchor="middle" font-size="10" fill="#05392e">tiktoken 512/50</text>
 
   <rect x="54" y="174" width="144" height="44" rx="6" fill="#9fe1cb" stroke="#0f6e56" stroke-width="0.75"/>
   <text x="126" y="191" text-anchor="middle" font-size="12" font-weight="600" fill="#085041">noise_filter.py</text>
-  <text x="126" y="207" text-anchor="middle" font-size="10" fill="#0f6e56">drops refs/affiliations</text>
+  <text x="126" y="207" text-anchor="middle" font-size="10" fill="#05392e">drops refs/affiliations</text>
 
   <rect x="210" y="174" width="126" height="44" rx="6" fill="#9fe1cb" stroke="#0f6e56" stroke-width="0.75"/>
   <text x="273" y="191" text-anchor="middle" font-size="12" font-weight="600" fill="#085041">embedder.py</text>
-  <text x="273" y="207" text-anchor="middle" font-size="10" fill="#0f6e56">bge-m3 · MPS (GPU)</text>
+  <text x="273" y="207" text-anchor="middle" font-size="10" fill="#05392e">bge-m3 · MPS (GPU)</text>
 
   <line x1="186" y1="140" x2="196" y2="140" stroke="#0f6e56" stroke-width="1" marker-end="url(#arr-teal)"/>
   <line x1="126" y1="162" x2="126" y2="172" stroke="#0f6e56" stroke-width="1" marker-end="url(#arr-teal)"/>
@@ -60,111 +60,116 @@
   <line x1="195" y1="260" x2="195" y2="280" stroke="#5f5e5a" stroke-width="1" marker-end="url(#arr)"/>
 
   <!-- RETRIEVAL  col A  y=280..420 -->
-  <text x="55" y="273" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">RETRIEVAL</text>
+  <text x="55" y="273" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">RETRIEVAL</text>
   <rect x="40" y="280" width="310" height="140" rx="10" fill="#eeedfe" stroke="#534ab7" stroke-width="0.75"/>
   <text x="195" y="298" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">src/retrieval/</text>
 
-  <rect x="54" y="308" width="132" height="44" rx="6" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
-  <text x="120" y="325" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">vector_store.py</text>
-  <text x="120" y="341" text-anchor="middle" font-size="10" fill="#534ab7">FAISS IndexFlatIP</text>
+  <rect x="54" y="308" width="144" height="44" rx="6" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
+  <text x="126" y="325" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">retriever.py</text>
+  <text x="126" y="341" text-anchor="middle" font-size="10" fill="#2b2562">dense · BM25 hybrid</text>
 
-  <rect x="198" y="308" width="138" height="44" rx="6" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
-  <text x="267" y="319" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">query_</text>
-  <text x="267" y="333" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">decomposer.py</text>
-  <text x="267" y="347" text-anchor="middle" font-size="10" fill="#534ab7">sub-question split</text>
+  <rect x="208" y="308" width="128" height="44" rx="6" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
+  <text x="272" y="319" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">query_</text>
+  <text x="272" y="333" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">decomposer.py</text>
+  <text x="272" y="347" text-anchor="middle" font-size="10" fill="#2b2562">sub-question split</text>
 
-  <rect x="54" y="364" width="282" height="24" rx="5" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
-  <text x="195" y="376" text-anchor="middle" font-size="10" fill="#3c3489">FAISS index + meta/model sidecars (data/)</text>
+  <rect x="54" y="362" width="144" height="44" rx="6" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
+  <text x="126" y="379" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">vector_store.py</text>
+  <text x="126" y="395" text-anchor="middle" font-size="10" fill="#2b2562">FAISS IndexFlatIP</text>
+
+  <rect x="208" y="362" width="128" height="44" rx="6" fill="#afa9ec" stroke="#534ab7" stroke-width="0.75"/>
+  <text x="272" y="379" text-anchor="middle" font-size="12" font-weight="600" fill="#3c3489">data/</text>
+  <text x="272" y="395" text-anchor="middle" font-size="10" fill="#2b2562">index + .meta/.info</text>
 
   <!-- RETRIEVAL right → GENERATION left -->
   <line x1="350" y1="350" x2="430" y2="350" stroke="#5f5e5a" stroke-width="1" marker-end="url(#arr)"/>
 
   <!-- GENERATION  col B  y=280..470 -->
-  <text x="442" y="273" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">GENERATION</text>
+  <text x="442" y="273" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">GENERATION</text>
   <rect x="430" y="280" width="330" height="190" rx="10" fill="#e6f1fb" stroke="#185fa5" stroke-width="0.75"/>
   <text x="595" y="298" text-anchor="middle" font-size="12" font-weight="600" fill="#0c447c">src/generation/</text>
 
   <rect x="444" y="308" width="132" height="44" rx="6" fill="#85b7eb" stroke="#185fa5" stroke-width="0.75"/>
   <text x="510" y="325" text-anchor="middle" font-size="12" font-weight="600" fill="#0c447c">generator.py</text>
-  <text x="510" y="341" text-anchor="middle" font-size="10" fill="#185fa5">backend selector</text>
+  <text x="510" y="341" text-anchor="middle" font-size="10" fill="#083059">backend selector</text>
 
   <rect x="444" y="364" width="132" height="44" rx="6" fill="#85b7eb" stroke="#185fa5" stroke-width="0.75"/>
   <text x="510" y="381" text-anchor="middle" font-size="12" font-weight="600" fill="#0c447c">claude_client.py</text>
-  <text x="510" y="397" text-anchor="middle" font-size="10" fill="#185fa5">Sonnet 5.5 · SDK</text>
+  <text x="510" y="397" text-anchor="middle" font-size="10" fill="#083059">Sonnet 5.5 · SDK</text>
 
   <rect x="590" y="364" width="156" height="44" rx="6" fill="#85b7eb" stroke="#185fa5" stroke-width="0.75"/>
   <text x="668" y="381" text-anchor="middle" font-size="12" font-weight="600" fill="#0c447c">ollama_client.py</text>
-  <text x="668" y="397" text-anchor="middle" font-size="10" fill="#185fa5">Qwen3.8 · local Ollama</text>
+  <text x="668" y="397" text-anchor="middle" font-size="10" fill="#083059">Qwen3.8 · local Ollama</text>
 
   <line x1="510" y1="352" x2="510" y2="362" stroke="#185fa5" stroke-width="1" marker-end="url(#arr-blue)"/>
   <line x1="576" y1="330" x2="668" y2="362" stroke="#185fa5" stroke-width="1" marker-end="url(#arr-blue)"/>
-  <text x="510" y="422" text-anchor="middle" font-size="10" fill="#5f5e5a">→ api.anthropic.com</text>
-  <text x="668" y="422" text-anchor="middle" font-size="10" fill="#5f5e5a">→ localhost:11434</text>
+  <text x="510" y="422" text-anchor="middle" font-size="11" fill="#444441">→ api.anthropic.com</text>
+  <text x="668" y="422" text-anchor="middle" font-size="11" fill="#444441">→ localhost:11434</text>
 
   <!-- EVALUATION  col A  y=490..720 -->
-  <text x="55" y="483" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">EVALUATION</text>
+  <text x="55" y="483" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">EVALUATION</text>
   <rect x="40" y="490" width="310" height="230" rx="10" fill="#faeeda" stroke="#854f0b" stroke-width="0.75"/>
   <text x="195" y="508" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">src/evaluation/</text>
 
   <rect x="54" y="518" width="132" height="56" rx="6" fill="#fac775" stroke="#854f0b" stroke-width="0.75"/>
   <text x="120" y="535" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">question_</text>
   <text x="120" y="549" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">generator.py</text>
-  <text x="120" y="564" text-anchor="middle" font-size="10" fill="#854f0b">Claude Q gen</text>
+  <text x="120" y="564" text-anchor="middle" font-size="10" fill="#472804">Claude Q gen</text>
 
   <rect x="198" y="518" width="138" height="56" rx="6" fill="#fac775" stroke="#854f0b" stroke-width="0.75"/>
   <text x="267" y="535" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">retrieval_</text>
   <text x="267" y="549" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">metrics.py</text>
-  <text x="267" y="564" text-anchor="middle" font-size="10" fill="#854f0b">Precision/Recall/MRR</text>
+  <text x="267" y="564" text-anchor="middle" font-size="10" fill="#472804">Precision/Recall/MRR</text>
 
   <rect x="54" y="586" width="282" height="56" rx="6" fill="#fac775" stroke="#854f0b" stroke-width="0.75"/>
   <text x="195" y="603" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">answer_evaluator.py</text>
-  <text x="195" y="618" text-anchor="middle" font-size="10" fill="#854f0b">faithfulness + answer_relevancy</text>
-  <text x="195" y="632" text-anchor="middle" font-size="10" fill="#854f0b">(Claude-as-judge)</text>
+  <text x="195" y="618" text-anchor="middle" font-size="10" fill="#472804">faithfulness + answer_relevancy</text>
+  <text x="195" y="632" text-anchor="middle" font-size="10" fill="#472804">(Claude-as-judge)</text>
 
   <rect x="54" y="654" width="282" height="22" rx="5" fill="#fac775" stroke="#854f0b" stroke-width="0.75"/>
-  <text x="195" y="665" text-anchor="middle" font-size="10" fill="#633806">data/eval/*.jsonl  |  data/query_logs/*.jsonl</text>
+  <text x="195" y="665" text-anchor="middle" font-size="10" fill="#472804">data/eval/*.jsonl  |  data/query_logs/*.jsonl</text>
 
   <!-- SCRIPTS  col B  y=490..742 (expanded +22 to fit api/main.py) -->
-  <text x="442" y="483" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">SCRIPTS / ENTRY POINTS</text>
+  <text x="442" y="483" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">SCRIPTS / ENTRY POINTS</text>
   <rect x="430" y="490" width="330" height="252" rx="10" fill="#faece7" stroke="#993c1d" stroke-width="0.75"/>
   <text x="595" y="508" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">scripts/  |  api/</text>
 
   <rect x="444" y="518" width="140" height="56" rx="6" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
   <text x="514" y="535" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">ingest_papers.py</text>
-  <text x="514" y="550" text-anchor="middle" font-size="10" fill="#993c1d">bulk ingestion</text>
-  <text x="514" y="564" text-anchor="middle" font-size="10" fill="#993c1d">--resume · reembed</text>
+  <text x="514" y="550" text-anchor="middle" font-size="10" fill="#511e0d">bulk ingestion</text>
+  <text x="514" y="564" text-anchor="middle" font-size="10" fill="#511e0d">--resume · reembed</text>
 
   <rect x="598" y="518" width="148" height="56" rx="6" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
   <text x="672" y="535" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">query_</text>
   <text x="672" y="549" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">assistant.py</text>
-  <text x="672" y="564" text-anchor="middle" font-size="10" fill="#993c1d">REPL + single-shot</text>
+  <text x="672" y="564" text-anchor="middle" font-size="10" fill="#511e0d">REPL + single-shot</text>
 
   <rect x="444" y="586" width="140" height="44" rx="6" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
   <text x="514" y="603" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">run_evaluation.py</text>
-  <text x="514" y="619" text-anchor="middle" font-size="10" fill="#993c1d">eval orchestrator</text>
+  <text x="514" y="619" text-anchor="middle" font-size="10" fill="#511e0d">eval orchestrator</text>
 
   <rect x="598" y="586" width="148" height="44" rx="6" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
   <text x="672" y="597" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">convert_</text>
   <text x="672" y="611" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">querylog.py</text>
-  <text x="672" y="625" text-anchor="middle" font-size="10" fill="#993c1d">log → eval format</text>
+  <text x="672" y="625" text-anchor="middle" font-size="10" fill="#511e0d">log → eval format</text>
 
   <rect x="444" y="642" width="140" height="36" rx="5" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
-  <text x="514" y="655" text-anchor="middle" font-size="10" fill="#712b13">test_pdf_parser.py</text>
-  <text x="514" y="669" text-anchor="middle" font-size="10" fill="#712b13">test_chunker.py …</text>
+  <text x="514" y="655" text-anchor="middle" font-size="10" fill="#511e0d">test_pdf_parser.py</text>
+  <text x="514" y="669" text-anchor="middle" font-size="10" fill="#511e0d">test_chunker.py …</text>
 
   <rect x="598" y="642" width="148" height="36" rx="5" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
-  <text x="672" y="655" text-anchor="middle" font-size="10" fill="#712b13">test_claude_</text>
-  <text x="672" y="669" text-anchor="middle" font-size="10" fill="#712b13">generation.py</text>
+  <text x="672" y="655" text-anchor="middle" font-size="10" fill="#511e0d">test_claude_</text>
+  <text x="672" y="669" text-anchor="middle" font-size="10" fill="#511e0d">generation.py</text>
 
   <!-- api/main.py + sync_zotero.py — y=684..736 (taller: 2-line subtext needs the room) -->
   <rect x="444" y="684" width="140" height="52" rx="6" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
   <text x="514" y="700" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">api/main.py</text>
-  <text x="514" y="715" text-anchor="middle" font-size="10" fill="#993c1d">FastAPI /health /sync</text>
-  <text x="514" y="728" text-anchor="middle" font-size="10" fill="#993c1d">/query /reload /ingest</text>
+  <text x="514" y="715" text-anchor="middle" font-size="10" fill="#511e0d">FastAPI /health /sync</text>
+  <text x="514" y="728" text-anchor="middle" font-size="10" fill="#511e0d">/query /reload /ingest</text>
 
   <rect x="592" y="684" width="154" height="52" rx="6" fill="#f0997b" stroke="#993c1d" stroke-width="0.75"/>
   <text x="669" y="703" text-anchor="middle" font-size="12" font-weight="600" fill="#712b13">sync_zotero.py</text>
-  <text x="669" y="719" text-anchor="middle" font-size="10" fill="#993c1d">Zotero → /ingest</text>
+  <text x="669" y="719" text-anchor="middle" font-size="10" fill="#511e0d">Zotero → /ingest</text>
 
   <!-- ════ INTER-LAYER ARROWS ════ -->
 
@@ -191,7 +196,7 @@
 
   <!-- tests → ingestion: left margin x=16 -->
   <path d="M40 794 L16 794 L16 175 L40 175" fill="none" stroke="#b4b2a9" stroke-width="0.75" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <text x="9" y="485" text-anchor="middle" font-size="10" fill="#5f5e5a" transform="rotate(-90, 9, 485)">integration</text>
+  <text x="9" y="485" text-anchor="middle" font-size="10" fill="#444441" transform="rotate(-90, 9, 485)">integration</text>
 
   <!-- tests → retrieval: left margin x=23 -->
   <path d="M40 784 L23 784 L23 350 L40 350" fill="none" stroke="#b4b2a9" stroke-width="0.75" stroke-dasharray="4 3" marker-end="url(#arr)"/>
@@ -200,7 +205,7 @@
   <path d="M760 802 L777 802 L777 40 L520 40" fill="none" stroke="#b4b2a9" stroke-width="0.75" stroke-dasharray="4 3" marker-end="url(#arr)"/>
 
   <!-- TESTS BAR  y=762..812 -->
-  <text x="55" y="754" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">TESTS</text>
+  <text x="55" y="754" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">TESTS</text>
   <rect x="40" y="762" width="720" height="50" rx="8" fill="#f1efe8" stroke="#5f5e5a" stroke-width="0.75"/>
   <text x="210" y="780" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">tests/</text>
   <text x="210" y="796" text-anchor="middle" font-size="11" fill="#444441">pytest · 11 unit modules · 85 tests · ST + Anthropic mocked</text>
@@ -211,7 +216,7 @@
   <line x1="400" y1="832" x2="400" y2="814" stroke="#5f5e5a" stroke-width="1" marker-end="url(#arr)"/>
 
   <!-- CI BAR  y=832..876 -->
-  <text x="55" y="824" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">CI</text>
+  <text x="55" y="824" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">CI</text>
   <rect x="40" y="832" width="720" height="44" rx="8" fill="#f1efe8" stroke="#5f5e5a" stroke-width="0.75"/>
   <text x="220" y="849" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">.github/workflows/tests.yml</text>
   <text x="220" y="865" text-anchor="middle" font-size="11" fill="#444441">unit + integration jobs · ubuntu-latest · setup-pixi</text>
@@ -219,7 +224,7 @@
   <text x="580" y="865" text-anchor="middle" font-size="11" fill="#444441">on PR + push to main · no secrets needed</text>
 
   <!-- CONFIG / ENV BAR  y=896..940 -->
-  <text x="55" y="888" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">CONFIG / ENV</text>
+  <text x="55" y="888" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">CONFIG / ENV</text>
   <rect x="40" y="896" width="720" height="44" rx="8" fill="#f1efe8" stroke="#5f5e5a" stroke-width="0.75"/>
   <text x="220" y="913" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">.env / .env.example</text>
   <text x="220" y="929" text-anchor="middle" font-size="11" fill="#444441">30 env vars, source of truth</text>
@@ -228,7 +233,7 @@
   <path d="M760 896 L769 896 L769 62 L400 62 L400 60" fill="none" stroke="#b4b2a9" stroke-width="0.75" stroke-dasharray="4 3" marker-end="url(#arr)"/>
 
   <!-- DOCS BAR  y=960..1004 -->
-  <text x="55" y="952" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">DOCUMENTATION</text>
+  <text x="55" y="952" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">DOCUMENTATION</text>
   <rect x="40" y="960" width="720" height="44" rx="8" fill="#f1efe8" stroke="#5f5e5a" stroke-width="0.75"/>
   <text x="210" y="977" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">docs/</text>
   <text x="210" y="993" text-anchor="middle" font-size="11" fill="#444441">Sphinx + Shibuya, conf.py, usage.rst, modules/</text>
@@ -236,7 +241,7 @@
   <text x="600" y="993" text-anchor="middle" font-size="11" fill="#444441">GitHub portfolio docs</text>
 
   <!-- AUTOMATION BAR  y=1024..1068 -->
-  <text x="55" y="1016" font-size="10" fill="#5f5e5a" font-weight="500" letter-spacing="0.5">AUTOMATION / BACKGROUND SERVICES</text>
+  <text x="55" y="1016" font-size="10" fill="#444441" font-weight="500" letter-spacing="0.5">AUTOMATION / BACKGROUND SERVICES</text>
   <rect x="40" y="1024" width="720" height="44" rx="8" fill="#f1efe8" stroke="#5f5e5a" stroke-width="0.75"/>
   <text x="215" y="1041" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">launchd (LaunchAgents/)</text>
   <text x="215" y="1057" text-anchor="middle" font-size="11" fill="#444441">api.plist starts on login · n8n via Docker Compose</text>

@@ -26,7 +26,7 @@ Updating `docs/architecture_gh_opt.svg` in the zotero-rag-assistant repo when ne
 | Config | y=20..60 | centred (x=280..520) |
 | Ingestion | y=90..260 | A |
 | Utils | y=90..134 | B |
-| Retrieval | y=280..420 | A |
+| Retrieval | y=280..420 | A — 2×2 boxes: retriever.py, query_decomposer.py / vector_store.py, data/ |
 | Generation | y=280..470 | B |
 | Evaluation | y=490..720 | A |
 | Scripts | y=490..742 | B |
@@ -42,12 +42,14 @@ Updating `docs/architecture_gh_opt.svg` in the zotero-rag-assistant repo when ne
 
 | Layer | Outer fill | Outer stroke | Inner fill | Text heading | Text sub |
 |---|---|---|---|---|---|
-| Ingestion | `#e1f5ee` | `#0f6e56` | `#9fe1cb` | `#085041` | `#0f6e56` |
-| Retrieval | `#eeedfe` | `#534ab7` | `#afa9ec` | `#3c3489` | `#534ab7` |
-| Generation | `#e6f1fb` | `#185fa5` | `#85b7eb` | `#0c447c` | `#185fa5` |
-| Evaluation | `#faeeda` | `#854f0b` | `#fac775` | `#633806` | `#854f0b` |
-| Scripts | `#faece7` | `#993c1d` | `#f0997b` | `#712b13` | `#993c1d` |
-| Config/utils/infra | `#f1efe8` | `#5f5e5a` | — | `#444441` | `#5f5e5a` |
+| Ingestion | `#e1f5ee` | `#0f6e56` | `#9fe1cb` | `#085041` | `#05392e` |
+| Retrieval | `#eeedfe` | `#534ab7` | `#afa9ec` | `#3c3489` | `#2b2562` |
+| Generation | `#e6f1fb` | `#185fa5` | `#85b7eb` | `#0c447c` | `#083059` |
+| Evaluation | `#faeeda` | `#854f0b` | `#fac775` | `#633806` | `#472804` |
+| Scripts | `#faece7` | `#993c1d` | `#f0997b` | `#712b13` | `#511e0d` |
+| Config/utils/infra | `#f1efe8` | `#5f5e5a` | — | `#444441` | `#444441` |
+
+**Text contrast:** every text colour must reach ≥4.5:1 against the fill it sits on (WCAG AA); the small 10px subtitles need it most. The mid-tone stroke colours (`#0f6e56`, `#534ab7`, …) only reach ~3:1 on the inner fills, so never use them for text. Section labels and annotations outside boxes use `#444441` (or `#5f5e5a` at most); `#888780` is for the legend swatch only.
 
 Arrow colours:
 - Inter-layer solid: stroke `#5f5e5a`
