@@ -24,6 +24,10 @@ logger = get_logger(__name__)
 # (= loop breaks on first hit => order important).
 # ---------------------------------------------------------------------------
 _PRICING: dict[str, tuple[float, float]] = {
+    "claude-opus-5-5": (4.0, 20.0),
+    "claude-opus-5": (5.0, 25.0),
+    "claude-sonnet-5": (2.0, 10.0),   # covers claude-sonnet-5 and claude-sonnet-5-5
+    "claude-haiku-5-5": (0.10, 0.50),
     "claude-opus-4": (5.0, 25.0),
     "claude-sonnet-4-6": (3.0, 15.0),
     "claude-sonnet-4-5": (3.0, 15.0),
@@ -33,6 +37,13 @@ _PRICING: dict[str, tuple[float, float]] = {
     "claude-3-sonnet": (3.0, 15.0),
     "claude-3-haiku": (0.25, 1.25),
 }
+
+# Server-side fallback: if the model declines (stop_reason "refusal"), the API
+# re-runs the request on a fallback model chosen by refusal category, inside
+# the same call. Not supported on Bedrock / Vertex / Foundry.
+_FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+_REFUSAL_ANSWER = "Claude declined to answer this question ({category})."
 
 # ---------------------------------------------------------------------------
 # Prompt templates
@@ -61,13 +72,28 @@ Question: {query}
 Please answer based only on the context above, citing which chunks ([1], [2], etc.) you used."""
 
 
+def _thinking_params(effort: str) -> dict:
+    """Map the reasoning-effort setting to Claude request fields.
+
+    Thinking is adaptive by default on current models; "none" switches it off
+    via ``between_tools`` (Sonnet 5.5 rejects ``disabled``). Effort still sets
+    how thorough the answer is, so the thinking-off route runs at "low".
+    """
+    if effort == "none":
+        return {
+            "thinking": {"type": "between_tools"},
+            "output_config": {"effort": "low"},
+        }
+    return {"output_config": {"effort": effort}}
+
+
 class ClaudeGenerator:
     """Generate answers using the Claude API with RAG context.
 
     Args:
         api_key: Anthropic API key. Falls back to ``ANTHROPIC_API_KEY`` env var.
         model: Claude model ID. Falls back to ``CLAUDE_MODEL`` env var, then
-            ``claude-sonnet-4-6``.
+            ``claude-sonnet-5-5``.
     """
 
     def __init__(
@@ -88,6 +114,30 @@ class ClaudeGenerator:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
+
+    def _request_params(self, messages: list[dict], max_tokens: int) -> dict:
+        """Fields shared by the streaming and non-streaming requests."""
+        return {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "system": _SYSTEM_PROMPT,
+            "messages": messages,
+            "betas": [_FALLBACK_BETA],
+            "fallbacks": "default",
+            **_thinking_params(settings.claude_reasoning_effort),
+        }
+
+    @staticmethod
+    def _extract_answer(response) -> str:
+        """Return the answer text, or a notice if the whole fallback chain refused.
+
+        Responses can start with thinking blocks, so text is picked by type.
+        """
+        if response.stop_reason == "refusal":
+            category = getattr(response.stop_details, "category", None) or "no category"
+            logger.warning("Claude refused the request (category=%s)", category)
+            return _REFUSAL_ANSWER.format(category=category)
+        return "".join(block.text for block in response.content if block.type == "text")
 
     def _calculate_cost(self, input_tokens: int, output_tokens: int) -> float:
         """Estimate cost in USD from token counts.
@@ -181,11 +231,8 @@ class ClaudeGenerator:
         )
 
         try:
-            response = self._client.messages.create(
-                model=self.model,
-                max_tokens=max_tokens,
-                system=_SYSTEM_PROMPT,
-                messages=messages,
+            response = self._client.beta.messages.create(
+                **self._request_params(messages, max_tokens)
             )
         except anthropic.RateLimitError:
             logger.error("Rate-limited by Anthropic API — back off and retry")
@@ -200,10 +247,7 @@ class ClaudeGenerator:
             logger.error("Claude API error (status=%s): %s", exc.status_code, exc)
             raise
 
-        answer = next(
-            (block.text for block in response.content if block.type == "text"),
-            "",
-        )
+        answer = self._extract_answer(response)
 
         input_tokens = response.usage.input_tokens
         output_tokens = response.usage.output_tokens
@@ -258,9 +302,6 @@ class ClaudeGenerator:
             An ``anthropic.MessageStream`` context manager.
         """
         messages = self._build_messages(query, context_chunks)
-        return self._client.messages.stream(
-            model=self.model,
-            max_tokens=max_tokens,
-            system=_SYSTEM_PROMPT,
-            messages=messages,
+        return self._client.beta.messages.stream(
+            **self._request_params(messages, max_tokens)
         )

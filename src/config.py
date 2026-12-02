@@ -28,7 +28,11 @@ class Settings(BaseSettings):
 
     # Anthropic / Claude
     anthropic_api_key: str = ""
-    claude_model: str = "claude-sonnet-4-6"
+    claude_model: str = "claude-sonnet-5-5"
+    # none | low | medium | high. "none" turns thinking off (between_tools);
+    # the others run adaptive thinking at that effort. Thinking tokens count
+    # toward max_tokens_per_response and are billed as output.
+    claude_reasoning_effort: str = "low"
     max_tokens_per_response: int = 2000
     max_cost_per_query_usd: float = 0.05
 
