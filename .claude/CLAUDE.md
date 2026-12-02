@@ -9,30 +9,32 @@ RAG system for querying ~600 academic PDFs. Learning project — build with unde
 - **pixi args**: pass task args directly (`pixi run ingest-library --resume`). Never use `--` — pixi has no separator convention and forwards `--` as a literal arg, which argparse rejects (`unrecognized arguments: -- --resume`).
 - **Config**: all env vars come from `src/config.py` (`Settings(BaseSettings)`). No `os.getenv()` calls — use `settings.<field>`.
 - **dotenv**: Pydantic reads `.env` directly. Never add `load_dotenv()`.
-- **Import ordering constraint**: if a script overrides `os.environ` before src imports (e.g. `LOG_FILE`, `OMP_NUM_THREADS`), `from src.config import settings` must come *after* those overrides.
-- **Hardware**: Intel iMac 2017, CPU-only. No CUDA. No GPU inference.
+- **Import ordering constraint**: if a script overrides `os.environ` before src imports (e.g. `LOG_FILE`), `from src.config import settings` must come *after* those overrides.
+- **Hardware**: Mac Studio 2025, M4 Max, 64 GB, macOS 14+, native osx-arm64 (pixi platform entry `mac-studio`; `osx-64` was dropped with the Intel iMac). Embeddings run on the GPU via MPS (`EMBEDDING_DEVICE=auto`); Ollama runs local models on the same machine.
 
 ## Stack
 
 | Layer | Key files | Notes |
 |---|---|---|
 | Ingestion | `src/ingestion/` | PyMuPDF → tiktoken chunker (512/50) → noise filter → embedder |
-| Embedder | `src/ingestion/embedder.py` | `all-mpnet-base-v2`, 768-dim, batch=32 (two places — keep in sync) |
-| Vector store | `src/retrieval/vector_store.py` | FAISS `IndexFlatIP` + JSON sidecar, ~26K vectors |
-| Generation | `src/generation/` | `get_generator()` factory; backends: `claude` or `ollama` |
-| Config | `src/config.py` | Single `settings` singleton, 23 typed fields |
+| Embedder | `src/ingestion/embedder.py` | `BAAI/bge-m3`, 1024-dim; model/device/batch from settings; `embed_query()` for queries, `embed_batch()` for chunks |
+| Vector store | `src/retrieval/vector_store.py` | FAISS `IndexFlatIP` + `.meta.json` (chunks) + `.info.json` (embedding model), ~34K vectors |
+| Generation | `src/generation/` | `get_generator()` factory; backends: `claude` (Sonnet 5.5) or `ollama` (Qwen3.8 27B) |
+| Config | `src/config.py` | Single `settings` singleton, 27 typed fields |
 | Evaluation | `src/evaluation/` | Retrieval metrics + Claude-as-judge faithfulness |
-| Scripts | `scripts/` | `query_assistant.py`, `ingest_papers.py`, `run_evaluation.py` |
+| Scripts | `scripts/` | `query_assistant.py`, `ingest_papers.py`, `reembed_index.py`, `run_evaluation.py` |
 | CI | `.github/workflows/tests.yml` | `unit` + `integration` jobs on `ubuntu-latest` via setup-pixi; no secrets — all external clients mocked |
 
 ## Key Constraints & Gotchas
 
-- **OMP_NUM_THREADS=1**: must be set before PyTorch imports on this machine (OpenMP bug, PyTorch 2.2.x). Already handled in scripts — don't remove it.
-- **FAISS flat index**: `IndexFlatIP` is correct at ~26K vectors. Do not suggest IVF.
+- **Embedding model is pinned per index**: `.info.json` records it and every loader calls `check_embedding_model()`. Changing `EMBEDDING_MODEL` means rebuilding the index (`pixi run reembed --output <new path>`), never `ingest --resume` into the old one.
+- **Reasoning tokens share `MAX_TOKENS_PER_RESPONSE`** (2000) with the answer, for both Qwen (`OLLAMA_REASONING_EFFORT`, default `none`) and Claude (`CLAUDE_REASONING_EFFORT`, default `low`). Raising effort without raising the limit truncates answers.
+- **Sonnet 5.5 rejects `thinking: {type: "disabled"}`** (400): effort `none` maps to `{"type": "between_tools"}` in `claude_client.py`.
+- **FAISS flat index**: `IndexFlatIP` is correct at ~34K vectors. Do not suggest IVF.
 - **`linux-64` in `pixi.toml` platforms**: only there for the CI runners — this machine never uses it. Removing it breaks every workflow run; keep `pixi.lock` resolved for it.
-- **Vectors normalised twice**: `faiss.normalize_L2()` called at write and query time. `all-mpnet-base-v2` already outputs unit vectors; this is a safety net — leave it.
+- **Vectors normalised twice**: `faiss.normalize_L2()` called at write and query time. bge-m3 already outputs unit vectors; this is a safety net — leave it.
 - **Query decomposition is OFF** (`QUERY_DECOMPOSITION=false`). It made retrieval *worse* because `math.ceil(top_k / n_sub)` starves each sub-question. Don't re-enable without fixing the budget logic first.
-- **Ollama timeout**: `timeout=(10, None)` — 10s connect, no read timeout. Required for slow CPU prefill.
+- **Ollama timeout**: `timeout=(10, None)` — 10s connect, no read timeout. Required for slow prefill on the 27B model.
 - **REPL duplication**: decomposition+dedup logic is copy-pasted between `run_query()` and the inline REPL loop. Fix both if touching retrieval.
 - **ChromaDB installed but unused** — safe to ignore.
 
@@ -47,6 +49,6 @@ RAG system for querying ~600 academic PDFs. Learning project — build with unde
 
 - Do not add `load_dotenv()` anywhere.
 - Do not use `os.getenv()` — always `settings.<field>`.
-- Do not suggest IVF index or GPU inference.
+- Do not suggest IVF index.
 - Do not re-enable query decomposition without fixing the per-sub budget.
 - Do not read `PROJECT_STATUS.md` unless explicitly asked — it's a changelog, not active context.

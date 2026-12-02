@@ -48,14 +48,15 @@ will not re-bind a socket:
    * - ``POST /ingest``
      - Launches ``scripts/ingest_papers.py --resume`` as a background
        subprocess and returns immediately — the embedding run can take minutes
-       on CPU and the caller does not need to wait. When the run finishes and
+       and the caller does not need to wait. When the run finishes and
        new papers were added, the script POSTs to ``/reload`` itself so the
        fresh index becomes queryable without a restart.
    * - ``POST /reload``
      - Re-reads the FAISS index from disk into memory and returns
        ``{"status": "reloaded", "vectors": N}``. Called automatically at the end
        of an ingest; also safe to call by hand to pick up an index rebuilt out
-       of band.
+       of band. An index built with a different ``EMBEDDING_MODEL`` is refused
+       and the old one keeps serving.
    * - ``POST /sync``
      - Runs ``scripts/sync_zotero.py`` as a background subprocess (copies new
        PDFs from Zotero, then triggers ``/ingest``). Used by the n8n automation
@@ -135,11 +136,42 @@ sentence-transformers model, and writes the resulting FAISS index to
    * - ``DATA_DIR``
      - Output directory for the FAISS index and metadata (default: ``./data``).
    * - ``EMBEDDING_MODEL``
-     - HuggingFace model used for embeddings (default: ``sentence-transformers/all-mpnet-base-v2``).
+     - HuggingFace model used for embeddings (default: ``BAAI/bge-m3``,
+       1024-dim). The model is recorded in ``paper_index.faiss.info.json``;
+       ``--resume`` refuses to add vectors from a different model. To switch
+       models, use ``reembed`` below.
+   * - ``EMBEDDING_DEVICE``
+     - ``auto`` (default) picks ``mps`` (Apple GPU), then ``cuda``, then
+       ``cpu``. Set explicitly to force a device.
+   * - ``EMBEDDING_BATCH_SIZE``
+     - Chunks per forward pass (default: ``32``).
    * - ``CHUNK_SIZE``
      - Tokens per chunk (default: ``512``).
    * - ``CHUNK_OVERLAP``
      - Token overlap between consecutive chunks (default: ``50``).
+
+``reembed``
+^^^^^^^^^^^
+
+.. code-block:: bash
+
+   EMBEDDING_MODEL=BAAI/bge-m3 pixi run reembed --output data/paper_index_new.faiss
+   # optional: --source data/paper_index.faiss (the default)
+
+Rebuilds an index with ``EMBEDDING_MODEL`` from the chunk texts stored in an
+existing index's ``.meta.json`` sidecar. No PDF parsing, chunking or noise
+filtering runs, so the new index holds exactly the same chunks as the source —
+comparing the two (``pixi run evaluate --index ...``) measures the embedder and
+nothing else. ``--output`` must differ from ``--source``.
+
+The full library (~34K chunks) takes about 21 minutes with bge-m3 on the M4
+Max GPU. To make the new index live, rename it to ``data/paper_index.faiss``
+(with its ``.meta.json`` and ``.info.json``), set ``EMBEDDING_MODEL`` in
+``.env`` to match, and restart the API:
+
+.. code-block:: bash
+
+   launchctl kickstart -k gui/$(id -u)/com.zotero-rag.api
 
 ----
 
@@ -169,9 +201,16 @@ terminal.
    * - ``ANTHROPIC_API_KEY``
      - Required. Your Anthropic API key.
    * - ``CLAUDE_MODEL``
-     - Claude model to use (default: ``claude-sonnet-4-6``).
+     - Claude model to use (default: ``claude-sonnet-5-5``). Requests enable
+       server-side fallback, so a declined request is retried on a fallback
+       model; a final refusal is reported instead of a partial answer.
+   * - ``CLAUDE_REASONING_EFFORT``
+     - ``none`` | ``low`` (default) | ``medium`` | ``high``. ``none`` turns
+       thinking off; the others run adaptive thinking at that effort. Thinking
+       tokens count toward ``MAX_TOKENS_PER_RESPONSE`` and are billed as output.
    * - ``MAX_TOKENS_PER_RESPONSE``
-     - Maximum tokens in Claude's response (default: ``500``).
+     - Maximum output tokens per answer, thinking included (default: ``2000``).
+       A cut-off answer is flagged in the CLI.
    * - ``MAX_COST_PER_QUERY_USD``
      - Soft cost cap per query in USD (default: ``0.05``).
    * - ``TOP_K_CHUNKS``
@@ -213,8 +252,14 @@ Useful for fully offline, cost-free querying.
    * - Variable
      - Description
    * - ``OLLAMA_MODEL``
-     - Ollama model tag to use (default: ``phi4-mini``). The model must have
-       been pulled first: ``ollama pull phi4-mini``.
+     - Ollama model tag to use (default: ``qwen3.8:27b-mtp-q8_0``). The model
+       must have been pulled first: ``ollama pull qwen3.8:27b-mtp-q8_0``. A q4
+       quantisation of the same model generates roughly 1.7x faster.
+   * - ``OLLAMA_REASONING_EFFORT``
+     - ``none`` (default) | ``low`` | ``medium`` | ``high``. On the 84-question
+       golden set, ``low`` was no more faithful than ``none`` but ~10s slower
+       per answer (median 32s vs 21s). Reasoning shares
+       ``MAX_TOKENS_PER_RESPONSE`` with the answer. Non-thinking models ignore it.
    * - ``TOP_K_CHUNKS``
      - Number of chunks to retrieve per query (default: ``5``).
 

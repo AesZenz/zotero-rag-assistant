@@ -2,7 +2,7 @@
 
 ![Tests](https://github.com/AesZenz/zotero-rag-assistant/actions/workflows/tests.yml/badge.svg)
 
-A retrieval-augmented generation (RAG) system for querying a personal Zotero research library (~600 papers, mainly from psychology and neuroscience) using local embeddings and the Claude API. Built as a learning project to understand RAG architecture from the ground up — each component was implemented independently before any orchestration layer was introduced.
+A retrieval-augmented generation (RAG) system for querying a personal Zotero research library (~600 papers, mainly from psychology and neuroscience) using local embeddings and the Claude API or a local Ollama model. Runs natively on Apple Silicon (Mac Studio, M4 Max), with embeddings on the GPU via PyTorch MPS. Built as a learning project to understand RAG architecture from the ground up — each component was implemented independently before any orchestration layer was introduced.
 
 ---
 
@@ -14,7 +14,7 @@ Ask a question in natural language → the system retrieves the most relevant pa
 $ pixi run query "What does the literature say about working memory and fluid intelligence?"
 
 [streaming answer with chunk citations]
-[claude-sonnet-4-6 · 412 tokens · $0.012345]
+[claude-sonnet-5-5 · 412 tokens · $0.012345]
 ```
 
 ---
@@ -23,7 +23,7 @@ $ pixi run query "What does the literature say about working memory and fluid in
 
 ![Architecture](docs/architecture_gh_opt.svg)
 
-**Ingestion:** PDFs are parsed with PyMuPDF, split into 512-token sliding-window chunks (50-token overlap, tiktoken `cl100k_base`), filtered for noise (reference lists, affiliations, funding blocks — ~45% of chunks dropped), then embedded with `all-mpnet-base-v2` (768-dim, CPU-only batch inference).  
+**Ingestion:** PDFs are parsed with PyMuPDF, split into 512-token sliding-window chunks (50-token overlap, tiktoken `cl100k_base`), filtered for noise (reference lists, affiliations, funding blocks — ~45% of chunks dropped), then embedded with `BAAI/bge-m3` (1024-dim, batch inference on the Apple GPU via MPS).  
 **Retrieval:** embeddings are stored in a FAISS `IndexFlatIP` index with L2-normalised cosine similarity; an optional query decomposer splits complex queries into sub-questions via Claude before merging and deduplicating results.  
 **Generation:** a backend selector routes to either the Anthropic API (`claude_client.py`, cost tracked per query) or a local Ollama instance (`ollama_client.py`).  
 **Evaluation:** question generation from index chunks via Claude, retrieval metrics (Precision@K / Recall@K / MRR), and answer quality scoring (faithfulness + answer relevancy) via Claude-as-judge (`answer_evaluator.py`).
@@ -38,13 +38,17 @@ All layers are independently testable. The pipeline was built one component at a
 
 **Noise filtering as a separate module** — reference lists, author affiliations, and funding acknowledgments degrade retrieval quality without contributing semantic signal. Filtering post-chunking but pre-embedding keeps the parser and chunker concerns clean. Confirmed ~45% chunk drop rate on a test paper, with all drops verified as legitimate noise.
 
-**`all-mpnet-base-v2` over MiniLM variants** — higher quality embeddings at the cost of slightly slower inference; acceptable tradeoff for a CPU-only setup querying a static library.
+**`bge-m3` over `all-mpnet-base-v2`** — measured on the same 34,380 chunks (re-embedded with `pixi run reembed`): golden-set chunk hit@5 58.3% → 64.3%, MRR@20 0.460 → 0.547; entity/acronym questions (TORGO, NIRS-X) right-paper hit@5 33% → 83%. mpnet also silently truncated 95% of the 512-token chunks at its 384-token input limit; bge-m3 reads up to 8192. The extra cost (2.2 GB model, ~21 min full re-embed on the M4 Max GPU) is irrelevant on this machine.
 
-**FAISS `IndexFlatIP` over IVF clustering** — exact cosine similarity is fast enough at ~30K vectors (600 papers × ~50 chunks). IVF approximate search would add complexity with no meaningful latency benefit at this scale.
+**FAISS `IndexFlatIP` over IVF clustering** — exact cosine similarity is fast enough at ~34K vectors. IVF approximate search would add complexity with no meaningful latency benefit at this scale.
 
 **Local embeddings only** — zero embedding cost. The only API spend is at query time (Claude generation), which is tracked per-query and per-session.
 
-**`all-mpnet-base-v2` already produces unit-norm vectors** — `faiss.normalize_L2()` is called at both write and query time anyway as a safety net, since cosine similarity via inner product requires unit vectors.
+**Each index records its embedding model** — a `.info.json` sidecar names the model, and the API, CLI, evaluator and `ingest --resume` refuse to query or extend an index with a different one. A dimension check is not enough: bge-m3 and Qwen3-Embedding-0.6B are both 1024-dim, so a mismatched query would rank by meaningless scores without any error.
+
+**Reasoning effort is configurable per backend** — Claude runs at `low`; Qwen3.8 thinking is off (`OLLAMA_REASONING_EFFORT=none`): on the 84-question golden set, judged by Claude Haiku against the same contexts, `low` was no more faithful (0.954 vs 0.948) but ~10s slower per answer. Thinking tokens share `MAX_TOKENS_PER_RESPONSE` (2000) with the answer, so higher efforts need a higher limit.
+
+**Vectors are normalised at write and query time** — `bge-m3` already outputs unit-norm vectors; `faiss.normalize_L2()` is a safety net, since cosine similarity via inner product requires unit vectors.
 
 ---
 
@@ -64,6 +68,7 @@ All layers are independently testable. The pipeline was built one component at a
 | Centralised config | `src/config.py` | ✅ complete |
 | Query CLI | `scripts/query_assistant.py` | ✅ complete |
 | Bulk ingestion script | `scripts/ingest_papers.py` | ✅ complete |
+| Re-embed script | `scripts/reembed_index.py` | ✅ complete |
 | Evaluation module | `src/evaluation/` | ✅ complete |
 | Pytest test suite | `tests/` | ✅ complete |
 | FastAPI HTTP server | `api/main.py` | ✅ complete |
@@ -76,6 +81,7 @@ All layers are independently testable. The pipeline was built one component at a
 ## Setup
 
 ### Prerequisites
+- Apple Silicon Mac, macOS 14+ (the only local platform in `pixi.toml`; `linux-64` is there for CI)
 - [pixi](https://prefix.dev/) for environment management
 - Anthropic API key
 - A directory of PDFs (Zotero export or otherwise)
@@ -122,7 +128,12 @@ pixi run ingest-library
 # Resume an interrupted run (skips already-indexed papers)
 pixi run ingest-library --resume
 ```
-> Note: `OMP_NUM_THREADS=1` is set automatically inside the script to prevent a PyTorch 2.2.x OpenMP threading bug on Intel Mac.
+### Switch the embedding model
+```bash
+# Rebuild from the existing index's chunks (no PDF parsing), into a new file
+EMBEDDING_MODEL=BAAI/bge-m3 pixi run reembed --output data/paper_index_new.faiss
+```
+Compare with `pixi run evaluate --index data/paper_index_new.faiss` (with the same `EMBEDDING_MODEL`), then rename the new files to `data/paper_index.faiss*`, set `EMBEDDING_MODEL` in `.env`, and restart the API. See `docs/usage.rst`.
 
 ### Query
 ```bash
@@ -132,7 +143,7 @@ pixi run query "your question here"
 # Interactive REPL (Claude)
 pixi run query
 
-# Use the local Ollama backend instead
+# Use the local Ollama backend instead (default model: qwen3.8:27b-mtp-q8_0)
 # (requires `ollama serve` running as a background process in a separate terminal)
 pixi run query-ollama "your question here"
 pixi run query-ollama
@@ -153,14 +164,19 @@ pixi run query --top-k 8 --max-tokens 600 --verbose "your question"
 ```bash
 # .env
 ANTHROPIC_API_KEY=your-key-here
-CLAUDE_MODEL=claude-sonnet-4-6
+CLAUDE_MODEL=claude-sonnet-5-5
+CLAUDE_REASONING_EFFORT=low      # none | low | medium | high
 GENERATION_BACKEND=claude        # or 'ollama' for local inference
-OLLAMA_MODEL=phi4-mini           # only used when GENERATION_BACKEND=ollama
+OLLAMA_MODEL=qwen3.8:27b-mtp-q8_0  # only used when GENERATION_BACKEND=ollama
+OLLAMA_REASONING_EFFORT=none     # none | low | medium | high
 PDF_LIBRARY_PATH=/path/to/zotero/folder
+EMBEDDING_MODEL=BAAI/bge-m3      # must match the model the index was built with
+EMBEDDING_DEVICE=auto            # mps > cuda > cpu
+EMBEDDING_BATCH_SIZE=32
 CHUNK_SIZE=512
 CHUNK_OVERLAP=50
 TOP_K_CHUNKS=5
-MAX_TOKENS_PER_RESPONSE=500
+MAX_TOKENS_PER_RESPONSE=2000     # includes thinking tokens
 USE_LOCAL_EMBEDDINGS=true
 QUERY_DECOMPOSITION=false        # set true to split complex queries into sub-questions
 QUERY_DECOMPOSITION_MODEL=claude-haiku-4-5-20251001
@@ -172,15 +188,15 @@ QUERY_DECOMPOSITION_MODEL=claude-haiku-4-5-20251001
 
 | Operation | Cost |
 |---|---|
-| Embedding (full library) | ~$0 — local CPU only |
-| Query (Claude Sonnet) | ~$0.01–0.02 per question |
-| GPU | $0 — not required for inference |
+| Embedding (full library) | $0 — local, Apple GPU (~21 min for ~34K chunks) |
+| Query (Claude Sonnet 5.5, effort low) | ~$0.014 per question (median 3.8s) |
+| Query (local Qwen3.8 27B) | $0 (median ~21s per answer on the M4 Max) |
 
 ---
 
 ## Testing
 
-A pytest suite covers all core modules. 57 tests, all passing and manually verified.
+A pytest suite covers all core modules. 74 tests, all passing.
 
 ```bash
 # Unit tests only (excludes integration test)
@@ -200,15 +216,16 @@ pixi run test-cov
 | `test_pdf_parser.py` | Text extraction, metadata keys, page count, encrypted PDF handling |
 | `test_chunker.py` | Chunk count, token overlap, metadata propagation, empty input |
 | `test_noise_filter.py` | Reference lists, body text pass-through, funding blocks, affiliations |
-| `test_embedder.py` | Output shape/dtype, empty-input raises, `embed_chunks` helper (ST mocked) |
-| `test_vector_store.py` | Add/search correctness, top-k, score ordering, save/load round-trip, dimension mismatch |
+| `test_embedder.py` | Output shape/dtype, empty-input raises, `embed_chunks` helper, device resolution (ST mocked) |
+| `test_vector_store.py` | Add/search correctness, top-k, score ordering, save/load round-trip, dimension mismatch, embedding-model check |
+| `test_claude_client.py` | Reasoning-effort mapping, refusal handling, server-side fallback params |
+| `test_ollama_client.py` | `reasoning_effort` sent in both streaming and non-streaming payloads |
 | `test_config.py` | Env-var override, field types, `ValidationError` on invalid input |
 | `test_query_decomposer.py` | Valid JSON parsing, malformed/empty fallback to original query (Anthropic mocked) |
 | `test_query_pipeline.py` | Decomposition retrieval budget: full `top_k` per sub-question, dedup keeps max score, descending sort |
 | `test_integration.py` | Full parse → chunk → filter → embed → FAISS → search round-trip (`@pytest.mark.integration`) |
 
 > The integration test uses a deterministic mock embedder so no real model is loaded.
-> `OMP_NUM_THREADS=1` is set in `conftest.py` to prevent the PyTorch OpenMP bug on Intel Mac.
 
 ### Continuous integration
 
@@ -263,11 +280,12 @@ n8n no longer has a plist — its logs come from `docker compose logs n8n`.
 
 - **Verify and expand test suite** — manual review of generated tests; add edge cases as gaps are found
 - **Reranking** — cross-encoder reranking post-retrieval for higher precision (though for the current DB size, precision is good enough)
-- **Matryoshka Embeddings** - Deferred for now; maybe worth considering if index grows to 100K+ vectors (currently ~30K vectors in FAISS index) and two-stage retrieval needs to be considered for better latency.
+- **Hybrid BM25 + dense retrieval** — keyword search fused with the embeddings (Reciprocal Rank Fusion) to catch exact names, acronyms and numbers that dense retrieval blurs
+- **Matryoshka Embeddings** - Deferred for now; maybe worth considering if index grows to 100K+ vectors (currently ~34K vectors in FAISS index) and two-stage retrieval needs to be considered for better latency.
 ---
 
 ## Known Limitations
 
 - HTML web snapshots in Zotero exports are silently skipped (PDF parser only)
-- **The API listens on all interfaces with no authentication.** The `api` task binds `0.0.0.0` so the n8n container can reach it, which also makes it reachable from anything on the local network: `/query` spends Anthropic credits under the configured key, and `/sync` / `/ingest` pin this CPU-only machine. It is not internet-exposed (router NAT), and containerising the api removes the LAN listener entirely — see Known Issues / Tech Debt in `PROJECT_STATUS.md`.
-- **A green n8n execution does not prove the sync ran.** `/sync` and `/ingest` start their work in a detached subprocess and return immediately, so n8n records success the moment the process is spawned — it never learns the outcome. This is deliberate (embedding takes ~18 minutes; waiting would time out the request), but it means the workflow cannot report failure. The output is at least kept now: `logs/sync.log`, `logs/ingestion.log`, and `logs/api_subprocess.log` for anything that dies before logging starts.
+- **The API listens on all interfaces with no authentication.** The `api` task binds `0.0.0.0` so the n8n container can reach it, which also makes it reachable from anything on the local network: `/query` spends Anthropic credits under the configured key, and `/sync` / `/ingest` can be triggered by anyone on the network. It is not internet-exposed (router NAT), and containerising the api removes the LAN listener entirely — see Known Issues / Tech Debt in `PROJECT_STATUS.md`.
+- **A green n8n execution does not prove the sync ran.** `/sync` and `/ingest` start their work in a detached subprocess and return immediately, so n8n records success the moment the process is spawned — it never learns the outcome. This is deliberate (a full re-embed takes ~21 minutes; waiting would time out the request), but it means the workflow cannot report failure. The output is at least kept now: `logs/sync.log`, `logs/ingestion.log`, and `logs/api_subprocess.log` for anything that dies before logging starts.
