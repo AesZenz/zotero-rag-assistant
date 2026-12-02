@@ -79,7 +79,7 @@ class SentenceTransformerEmbedder:
             logger.info(
                 "Model loaded in %.2fs (dim=%d)",
                 time.perf_counter() - t0,
-                self._model.get_sentence_embedding_dimension(),
+                self._model.get_embedding_dimension(),
             )
         return self._model
 
@@ -87,11 +87,15 @@ class SentenceTransformerEmbedder:
     # Public API
     # ------------------------------------------------------------------
 
-    def embed_text(self, text: str) -> list[float]:
-        """Return the embedding for a single piece of text.
+    def embed_query(self, text: str) -> list[float]:
+        """Embed a search query.
+
+        Uses ``encode_query`` so models that expect a query instruction (e.g.
+        Qwen3-Embedding) get it from their own config; for symmetric models
+        like bge-m3 and mpnet it is identical to plain ``encode``.
 
         Args:
-            text: The input string to embed.
+            text: The query string to embed.
 
         Returns:
             A list of floats representing the dense embedding vector.
@@ -100,16 +104,16 @@ class SentenceTransformerEmbedder:
             ValueError: If *text* is empty.
         """
         if not text or not text.strip():
-            raise ValueError("embed_text received an empty string")
+            raise ValueError("embed_query received an empty string")
 
         model = self._load_model()
-        embedding = model.encode(text, convert_to_numpy=True, show_progress_bar=False)
+        embedding = model.encode_query(text, convert_to_numpy=True, show_progress_bar=False)
         # mode.encode() returns pytorch tensor by default; we want numpy because
         # this is easier to work with outside of DL libraries
         return embedding.tolist()
 
     def embed_batch(self, texts: list[str]) -> list[list[float]]:
-        """Embed a list of texts efficiently using batched inference.
+        """Embed a list of passages (chunks) using batched inference.
 
         Args:
             texts: Non-empty list of strings to embed.
@@ -127,7 +131,7 @@ class SentenceTransformerEmbedder:
         logger.info("Embedding batch of %d texts…", len(texts))
         t0 = time.perf_counter()
 
-        embeddings = model.encode(
+        embeddings = model.encode_document(
             texts,
             convert_to_numpy=True,
             show_progress_bar=False,
@@ -146,7 +150,7 @@ class SentenceTransformerEmbedder:
     @property
     def embedding_dim(self) -> int:
         """Dimensionality of the embedding vectors produced by this model."""
-        return self._load_model().get_sentence_embedding_dimension()
+        return self._load_model().get_embedding_dimension()
 
 
 # ---------------------------------------------------------------------------

@@ -190,24 +190,28 @@ def _print_summary(
 # Main pipeline
 # ---------------------------------------------------------------------------
 
-def _check_dimension_matches(
+def _check_same_embedder(
     store: FAISSVectorStore,
     embedder: SentenceTransformerEmbedder,
     output_path: Path,
 ) -> None:
     """Refuse to resume into an index built with a different embedding model.
 
-    A dimension mismatch would only surface as a FAISS error on the first add,
-    after minutes of parsing; failing here names the actual cause.
+    Mixing models in one index would only surface later, as a FAISS dimension
+    error or as silently wrong rankings; failing here names the actual cause.
     """
-    if store.embedding_dim == embedder.embedding_dim:
-        return
-    print(
-        f"Error: '{output_path}' holds {store.embedding_dim}-dim vectors but "
-        f"'{embedder.model_name}' produces {embedder.embedding_dim}-dim vectors.\n"
-        "  Ingest into a new --output path instead of --resume."
-    )
-    raise SystemExit(1)
+    try:
+        store.check_embedding_model(embedder.model_name)
+        if store.embedding_dim != embedder.embedding_dim:
+            raise ValueError(
+                f"'{output_path}' holds {store.embedding_dim}-dim vectors but "
+                f"'{embedder.model_name}' produces {embedder.embedding_dim}-dim vectors."
+            )
+    except ValueError as exc:
+        print(f"Error: {exc}\n  Ingest into a new --output path instead of --resume.")
+        raise SystemExit(1) from exc
+    # Old indexes predate the info sidecar; record the model on the next save.
+    store.embedding_model = embedder.model_name
 
 
 def ingest(
@@ -231,13 +235,15 @@ def ingest(
     embedder._load_model()
 
     # --- Set up vector store ---
-    store = FAISSVectorStore(embedding_dim=embedder.embedding_dim)
+    store = FAISSVectorStore(
+        embedding_dim=embedder.embedding_dim, embedding_model=embedder.model_name
+    )
     already_done: set[str] = set()
 
     if resume and output_path.exists():
         logger.info("--resume: loading existing index from '%s'", output_path)
         store = FAISSVectorStore.load(str(output_path))
-        _check_dimension_matches(store, embedder, output_path)
+        _check_same_embedder(store, embedder, output_path)
         already_done = _already_indexed(store)
         print(f"Resuming: {len(already_done)} papers already indexed, skipping them.\n")
 

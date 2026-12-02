@@ -46,6 +46,7 @@ def _child_log() -> Any:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.store = FAISSVectorStore.load(_index_path())
+    app.state.store.check_embedding_model(settings.embedding_model)
     app.state.embedder = SentenceTransformerEmbedder(settings.embedding_model)
     app.state.generator = get_generator()
     yield
@@ -106,6 +107,8 @@ async def reload(request: Request):
     # Re-read the on-disk index into memory. Called after a background ingest so
     # newly embedded papers become queryable without restarting the server.
     store = FAISSVectorStore.load(_index_path())
+    # Checked before swapping in, so a mismatched rebuild keeps the old index serving.
+    store.check_embedding_model(request.app.state.embedder.model_name)
     request.app.state.store = store
     return {"status": "reloaded", "vectors": store.size}
 
@@ -117,7 +120,7 @@ async def query(body: QueryRequest, request: Request):
     generator = request.app.state.generator
 
     def _run() -> dict[str, Any]:
-        embedding = embedder.embed_text(body.query)
+        embedding = embedder.embed_query(body.query)
         chunks = store.search(embedding, top_k=body.top_k)
         return generator.generate_answer(
             body.query,

@@ -69,13 +69,13 @@ def evaluate_retrieval(
             chunks_per_sub = math.ceil(top_k / len(sub_questions))
             seen: dict[str, dict] = {}
             for sq in sub_questions:
-                for chunk in vector_store.search(embedder.embed_text(sq), top_k=chunks_per_sub):
+                for chunk in vector_store.search(embedder.embed_query(sq), top_k=chunks_per_sub):
                     cid = str(chunk.get("chunk_id", id(chunk)))
                     if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
                         seen[cid] = chunk
             results = sorted(seen.values(), key=lambda c: c.get("score", 0.0), reverse=True)
         else:
-            results = vector_store.search(embedder.embed_text(question_text), top_k=top_k)
+            results = vector_store.search(embedder.embed_query(question_text), top_k=top_k)
 
         found_rank: int | None = None
         for rank, result in enumerate(results, start=1):

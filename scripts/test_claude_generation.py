@@ -47,7 +47,7 @@ print("=" * 60)
 embedder = SentenceTransformerEmbedder()
 print(f"  Model : {embedder.model_name}")
 print(f"  Dim   : {embedder.embedding_dim}")
-query_embedding = embedder.embed_text(QUERY)
+query_embedding = embedder.embed_query(QUERY)
 print(f"  Query : \"{QUERY}\"")
 
 # ---------------------------------------------------------------------------

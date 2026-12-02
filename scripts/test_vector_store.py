@@ -57,7 +57,7 @@ print(f"Index size: {store.size} vectors")
 def run_search(store: FAISSVectorStore, label: str) -> None:
     print(f"\n=== {label} ===")
     print(f"Query: \"{QUERY}\"")
-    query_embedding = embedder.embed_text(QUERY)
+    query_embedding = embedder.embed_query(QUERY)
     results = store.search(query_embedding, top_k=TOP_K)
     for rank, result in enumerate(results, start=1):
         score = result["score"]

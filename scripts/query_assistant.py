@@ -137,13 +137,13 @@ def run_query(
         logger.info("Query decomposed into %d sub-questions: %s", len(sub_questions), sub_questions)
         seen: dict[str, dict] = {}
         for sq in sub_questions:
-            for chunk in store.search(embedder.embed_text(sq), top_k=top_k):
+            for chunk in store.search(embedder.embed_query(sq), top_k=top_k):
                 cid = str(chunk.get("chunk_id", id(chunk)))
                 if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
                     seen[cid] = chunk
         results = sorted(seen.values(), key=lambda c: c.get("score", 0.0), reverse=True)
     else:
-        results = store.search(embedder.embed_text(question), top_k=top_k)
+        results = store.search(embedder.embed_query(question), top_k=top_k)
 
     if not results:
         print(YELLOW("No relevant chunks found in the index."))
@@ -257,6 +257,11 @@ def main() -> None:
 
     print(DIM("Loading embedding model…"))
     embedder = SentenceTransformerEmbedder()
+    try:
+        store.check_embedding_model(embedder.model_name)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
     print(DIM(f"Embedder ready ({embedder.model_name})"))
 
     backend = settings.generation_backend.strip().lower()
@@ -308,13 +313,13 @@ def main() -> None:
             logger.info("Query decomposed into %d sub-questions: %s", len(sub_questions), sub_questions)
             seen: dict[str, dict] = {}
             for sq in sub_questions:
-                for chunk in store.search(embedder.embed_text(sq), top_k=args.top_k):
+                for chunk in store.search(embedder.embed_query(sq), top_k=args.top_k):
                     cid = str(chunk.get("chunk_id", id(chunk)))
                     if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
                         seen[cid] = chunk
             results = sorted(seen.values(), key=lambda c: c.get("score", 0.0), reverse=True)
         else:
-            results = store.search(embedder.embed_text(question), top_k=args.top_k)
+            results = store.search(embedder.embed_query(question), top_k=args.top_k)
 
         if not results:
             print(YELLOW("No relevant chunks found for this query.\n"))

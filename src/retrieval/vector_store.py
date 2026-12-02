@@ -3,8 +3,9 @@ FAISS vector store for the Zotero RAG Assistant.
 
 Stores dense embeddings in a FAISS IndexFlatIP index (inner-product / cosine
 similarity for L2-normalised vectors) and keeps chunk metadata in a parallel
-list.  Persistence is split across two files: a binary FAISS index file and a
-JSON sidecar for metadata.
+list.  Persistence is split across three files: a binary FAISS index file, a JSON
+sidecar for chunk metadata, and a small JSON sidecar naming the embedding model
+the vectors came from.
 """
 
 from __future__ import annotations
@@ -25,21 +26,24 @@ logger = get_logger(__name__)
 class FAISSVectorStore:
     """In-memory FAISS index with metadata storage and disk persistence.
 
-    Embeddings are expected to be L2-normalised (as produced by
-    ``sentence-transformers/all-mpnet-base-v2``), so inner-product search is
-    equivalent to cosine similarity and scores fall in [-1, 1].
+    Vectors are L2-normalised on the way in and on every query, so
+    inner-product search is cosine similarity and scores fall in [-1, 1].
 
     Args:
-        embedding_dim: Dimensionality of the vectors to store.  Defaults to
-            768, matching ``all-mpnet-base-v2``.
+        embedding_dim: Dimensionality of the vectors to store.
+        embedding_model: Name of the model that produced the vectors. Saved
+            alongside the index so a query embedded with a different model
+            fails loudly instead of returning plausible-looking noise.
     """
 
     _META_SUFFIX = ".meta.json"
+    _INFO_SUFFIX = ".info.json"
 
-    def __init__(self, embedding_dim: int = 768) -> None:
+    def __init__(self, embedding_dim: int, embedding_model: str | None = None) -> None:
         self._dim = embedding_dim
         self._index: faiss.IndexFlatIP = faiss.IndexFlatIP(embedding_dim)
         self._metadata: list[dict[str, Any]] = []
+        self.embedding_model = embedding_model
 
     # ------------------------------------------------------------------
     # Properties
@@ -56,6 +60,32 @@ class FAISSVectorStore:
     def embedding_dim(self) -> int:
         """Vector dimension this index was built for."""
         return self._dim
+
+    def chunks(self) -> list[dict[str, Any]]:
+        """Metadata of every stored chunk, in index order (without vectors)."""
+        return [dict(m) for m in self._metadata]
+
+    def check_embedding_model(self, model_name: str) -> None:
+        """Refuse to serve queries embedded with a different model.
+
+        Two models can share a dimension (bge-m3 and Qwen3-Embedding-0.6B are
+        both 1024), so FAISS would accept the query and rank by meaningless
+        scores. Indexes saved before the model was recorded only get a warning.
+
+        Raises:
+            ValueError: If the index records a model other than *model_name*.
+        """
+        if self.embedding_model is None:
+            logger.warning(
+                "Index does not record its embedding model; assuming '%s'", model_name
+            )
+            return
+        if self.embedding_model != model_name:
+            raise ValueError(
+                f"Index was built with '{self.embedding_model}' but the embedder is "
+                f"'{model_name}'. Set EMBEDDING_MODEL={self.embedding_model} or use "
+                f"an index built with '{model_name}'."
+            )
 
     # ------------------------------------------------------------------
     # Mutation
@@ -159,9 +189,10 @@ class FAISSVectorStore:
     def save(self, path: str) -> None:
         """Persist the FAISS index and metadata to disk.
 
-        Writes two files:
+        Writes up to three files:
         - ``path``                — binary FAISS index
         - ``path.meta.json``      — JSON array of metadata dicts
+        - ``path.info.json``      — embedding model name, when known
 
         Args:
             path: Destination path for the FAISS index file.
@@ -186,6 +217,12 @@ class FAISSVectorStore:
             json.dumps(self._metadata, ensure_ascii=False, indent=2, default=_default),
             encoding="utf-8",
         )
+        if self.embedding_model:
+            info_path = index_path.with_suffix(index_path.suffix + self._INFO_SUFFIX)
+            info_path.write_text(
+                json.dumps({"embedding_model": self.embedding_model}, indent=2),
+                encoding="utf-8",
+            )
 
         logger.info(
             "Saved index (%d vectors, dim=%d) to '%s'",
@@ -226,11 +263,18 @@ class FAISSVectorStore:
         store._dim = index.d
         store._index = index
         store._metadata = metadata
+        info_path = index_path.with_suffix(index_path.suffix + cls._INFO_SUFFIX)
+        store.embedding_model = (
+            json.loads(info_path.read_text(encoding="utf-8")).get("embedding_model")
+            if info_path.exists()
+            else None
+        )
 
         logger.info(
-            "Loaded index (%d vectors, dim=%d) from '%s'",
+            "Loaded index (%d vectors, dim=%d, model=%s) from '%s'",
             index.ntotal,
             index.d,
+            store.embedding_model,
             index_path,
         )
         return store

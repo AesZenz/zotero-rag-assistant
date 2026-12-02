@@ -14,14 +14,15 @@ DIM = 768
 
 def _make_mock_model(n_texts=1):
     mock_model = MagicMock()
-    mock_model.get_sentence_embedding_dimension.return_value = DIM
+    mock_model.get_embedding_dimension.return_value = DIM
 
     def mock_encode(texts, **kwargs):
         if isinstance(texts, str):
             return np.zeros(DIM, dtype=np.float32)
         return np.zeros((len(texts), DIM), dtype=np.float32)
 
-    mock_model.encode.side_effect = mock_encode
+    mock_model.encode_query.side_effect = mock_encode
+    mock_model.encode_document.side_effect = mock_encode
     return mock_model
 
 
@@ -34,14 +35,14 @@ def patched_embedder():
         yield embedder
 
 
-def test_embed_text_output_shape(patched_embedder):
-    result = patched_embedder.embed_text("hello world")
+def test_embed_query_output_shape(patched_embedder):
+    result = patched_embedder.embed_query("hello world")
     assert isinstance(result, list)
     assert len(result) == DIM
 
 
-def test_embed_text_output_dtype(patched_embedder):
-    result = patched_embedder.embed_text("hello world")
+def test_embed_query_output_dtype(patched_embedder):
+    result = patched_embedder.embed_query("hello world")
     assert all(isinstance(v, float) for v in result)
 
 
@@ -58,10 +59,10 @@ def test_embed_batch_output_dtype(patched_embedder):
         assert all(isinstance(v, float) for v in vec)
 
 
-def test_embed_text_empty_raises():
+def test_embed_query_empty_raises():
     embedder = SentenceTransformerEmbedder()
     with pytest.raises(ValueError):
-        embedder.embed_text("")
+        embedder.embed_query("")
 
 
 def test_embed_batch_empty_raises():

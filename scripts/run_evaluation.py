@@ -147,6 +147,7 @@ def main() -> None:
     from src.ingestion.embedder import SentenceTransformerEmbedder
     print("Loading embedding model…")
     embedder = SentenceTransformerEmbedder()
+    store.check_embedding_model(embedder.model_name)
     print(f"  {embedder.model_name}")
 
     # ---- Retrieval evaluation ----

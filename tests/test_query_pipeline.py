@@ -15,7 +15,7 @@ def _make_store(search_results: list[list[dict]]) -> MagicMock:
 
 def _make_embedder() -> MagicMock:
     embedder = MagicMock()
-    embedder.embed_text.return_value = [0.1] * 768
+    embedder.embed_query.return_value = [0.1] * 768
     return embedder
 
 
@@ -23,7 +23,7 @@ def _run_decomposed(store, embedder, top_k: int, sub_questions: list[str]) -> li
     """Inline the decomposition+dedup logic from query_assistant to test it in isolation."""
     seen: dict[str, dict] = {}
     for sq in sub_questions:
-        for chunk in store.search(embedder.embed_text(sq), top_k=top_k):
+        for chunk in store.search(embedder.embed_query(sq), top_k=top_k):
             cid = str(chunk.get("chunk_id", id(chunk)))
             if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
                 seen[cid] = chunk

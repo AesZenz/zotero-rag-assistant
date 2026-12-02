@@ -120,7 +120,7 @@ def evaluate_answers(
         question_text = q["question"]
         logger.info("Evaluating answer %d/%d: %.60s…", i, len(eval_questions), question_text)
 
-        query_embedding = embedder.embed_text(question_text)
+        query_embedding = embedder.embed_query(question_text)
         chunks = vector_store.search(query_embedding, top_k=top_k)
         if not chunks:
             logger.warning("No chunks retrieved for: %s", question_text[:80])

@@ -96,3 +96,32 @@ def test_embedding_not_stored_in_metadata(sample_chunks, sample_vectors):
 
     results = store.search(sample_vectors[0].tolist(), top_k=1)
     assert "embedding" not in results[0]
+
+
+def test_embedding_model_survives_save_load(sample_chunks, sample_vectors, tmp_index_dir):
+    store = FAISSVectorStore(embedding_dim=768, embedding_model="BAAI/bge-m3")
+    store.add_chunks(_make_chunks_with_embeddings(sample_chunks, sample_vectors))
+    store.save(str(tmp_index_dir))
+
+    assert FAISSVectorStore.load(str(tmp_index_dir)).embedding_model == "BAAI/bge-m3"
+
+
+def test_check_embedding_model_rejects_other_model():
+    store = FAISSVectorStore(embedding_dim=768, embedding_model="BAAI/bge-m3")
+    store.check_embedding_model("BAAI/bge-m3")
+    with pytest.raises(ValueError, match="EMBEDDING_MODEL=BAAI/bge-m3"):
+        store.check_embedding_model("Qwen/Qwen3-Embedding-0.6B")
+
+
+def test_check_embedding_model_tolerates_unrecorded_index():
+    # Indexes saved before the info sidecar existed must keep loading.
+    FAISSVectorStore(embedding_dim=768).check_embedding_model("anything")
+
+
+def test_chunks_returns_metadata_without_embeddings(sample_chunks, sample_vectors):
+    store = FAISSVectorStore(embedding_dim=768)
+    store.add_chunks(_make_chunks_with_embeddings(sample_chunks, sample_vectors))
+
+    chunks = store.chunks()
+    assert [c["chunk_id"] for c in chunks] == [c["chunk_id"] for c in sample_chunks]
+    assert all("embedding" not in c for c in chunks)
