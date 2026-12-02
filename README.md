@@ -100,14 +100,20 @@ pixi install
 pixi run api
 ```
 
-Starts a FastAPI server at `http://localhost:8000` with five endpoints:
-- `GET /health` — liveness check
+Starts a FastAPI server at `http://localhost:8000` with five endpoints. Every endpoint except `/health` requires `Authorization: Bearer $API_TOKEN`; the server refuses to start while `API_TOKEN` is empty.
+- `GET /health` — liveness check (no token)
 - `POST /ingest` — fires off `ingest_papers.py --resume` as a background subprocess (returns immediately)
 - `POST /sync` — runs `sync_zotero.py` (copies new PDFs from Zotero, then triggers `/ingest`); used by the n8n workflow
 - `POST /reload` — re-reads the on-disk FAISS index into memory; called automatically after a background ingest so new papers become queryable without restarting the server
 - `POST /query` — embeds the query, retrieves chunks, generates an answer; body: `{"query": "...", "top_k": 5}`
 
-**Prerequisites:** A populated FAISS index in `DATA_DIR`.
+**Prerequisites:** A populated FAISS index in `DATA_DIR`; `API_TOKEN` set in `.env`.
+
+```bash
+curl -X POST http://localhost:8000/query \
+  -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"query": "What is TORGO?"}'
+```
 
 > The API server and n8n start automatically on login via launchd — see [Background Services](#background-services) below.
 
@@ -165,6 +171,7 @@ pixi run query --top-k 8 --max-tokens 600 --verbose "your question"
 ```bash
 # .env
 ANTHROPIC_API_KEY=your-key-here
+API_TOKEN=...                    # required by the API; pixi run python -c "import secrets; print(secrets.token_urlsafe(32))"
 CLAUDE_MODEL=claude-sonnet-5-5
 CLAUDE_REASONING_EFFORT=low      # none | low | medium | high
 GENERATION_BACKEND=claude        # or 'ollama' for local inference
@@ -290,5 +297,5 @@ n8n no longer has a plist — its logs come from `docker compose logs n8n`.
 ## Known Limitations
 
 - HTML web snapshots in Zotero exports are silently skipped (PDF parser only)
-- **The API listens on all interfaces with no authentication.** The `api` task binds `0.0.0.0` so the n8n container can reach it, which also makes it reachable from anything on the local network: `/query` spends Anthropic credits under the configured key, and `/sync` / `/ingest` can be triggered by anyone on the network. It is not internet-exposed (router NAT), and containerising the api removes the LAN listener entirely — see Known Issues / Tech Debt in `PROJECT_STATUS.md`.
+- **The API listens on the local network, protected by a bearer token.** The `api` task binds `0.0.0.0` so the n8n container can reach it via `host.docker.internal`, which also makes it reachable from anything on the LAN. Every endpoint except `GET /health` requires `Authorization: Bearer $API_TOKEN`, so a LAN client without the token cannot spend Anthropic credits through `/query` or trigger `/sync` / `/ingest`; the server refuses to start with an empty `API_TOKEN`. The token travels in plain HTTP (no TLS), so it protects against casual LAN access, not against someone sniffing the local network. Not internet-exposed (router NAT). Containerising the api, which would have removed the LAN listener, is shelved: Docker on macOS has no MPS access.
 - **A green n8n execution does not prove the sync ran.** `/sync` and `/ingest` start their work in a detached subprocess and return immediately, so n8n records success the moment the process is spawned — it never learns the outcome. This is deliberate (a full re-embed takes ~21 minutes; waiting would time out the request), but it means the workflow cannot report failure. The output is at least kept now: `logs/sync.log`, `logs/ingestion.log`, and `logs/api_subprocess.log` for anything that dies before logging starts.

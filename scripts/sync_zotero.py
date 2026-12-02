@@ -91,7 +91,14 @@ def main() -> None:
     ingest_triggered = False
     if copied > 0:
         try:
-            requests.post("http://localhost:8000/ingest", timeout=5)
+            resp = requests.post(
+                "http://localhost:8000/ingest",
+                headers={"Authorization": f"Bearer {settings.api_token}"},
+                timeout=5,
+            )
+            # A 401 does not raise on its own; without this it would be
+            # logged as "Ingest triggered: True" while nothing ran.
+            resp.raise_for_status()
             ingest_triggered = True
         except requests.RequestException as exc:
             logger.warning("/ingest POST failed: %s", exc)

@@ -9,11 +9,13 @@ import sys
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import asyncio
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from src.config import settings
@@ -44,8 +46,20 @@ def _child_log() -> Any:
     return open(path, "a", encoding="utf-8")
 
 
+def _require_configured_token() -> None:
+    """Fail closed: never serve the LAN-facing endpoints without a token."""
+    if not settings.api_token:
+        raise RuntimeError(
+            "API_TOKEN is empty; refusing to start. The server listens on "
+            "0.0.0.0, so it must not run unauthenticated. Set API_TOKEN in .env."
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Checked before the index loads so a missing token fails in seconds, not
+    # after the embedder has been pulled onto the GPU.
+    _require_configured_token()
     store = FAISSVectorStore.load(_index_path())
     store.check_embedding_model(settings.embedding_model)
     app.state.embedder = SentenceTransformerEmbedder(settings.embedding_model)
@@ -55,6 +69,34 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Zotero RAG Assistant", lifespan=lifespan)
+
+
+# ---------------------------------------------------------------------------
+# Auth
+# ---------------------------------------------------------------------------
+
+# auto_error=False so a missing header gets the same 401 as a wrong one,
+# instead of HTTPBearer's own error response.
+_bearer = HTTPBearer(auto_error=False)
+
+
+def require_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> None:
+    supplied = credentials.credentials if credentials else ""
+    # compare_digest: a plain == leaks how many leading characters matched
+    # through response timing. Bytes, because it rejects non-ASCII str.
+    if not settings.api_token or not secrets.compare_digest(
+        supplied.encode(), settings.api_token.encode()
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+_protected = [Depends(require_token)]
 
 
 # ---------------------------------------------------------------------------
@@ -75,7 +117,7 @@ async def health():
     return {"status": "ok"}
 
 
-@app.post("/ingest")
+@app.post("/ingest", dependencies=_protected)
 async def ingest():
     # Fire-and-forget: embed run can take minutes on CPU; caller gets a response immediately.
     env = {**os.environ, "PYTHONPATH": "."}
@@ -90,7 +132,7 @@ async def ingest():
     return {"status": "started"}
 
 
-@app.post("/sync")
+@app.post("/sync", dependencies=_protected)
 async def sync():
     # Runs sync_zotero.py, which copies new PDFs then internally POSTs to /ingest.
     env = {**os.environ, "PYTHONPATH": "."}
@@ -104,7 +146,7 @@ async def sync():
     return {"status": "started"}
 
 
-@app.post("/reload")
+@app.post("/reload", dependencies=_protected)
 async def reload(request: Request):
     # Re-read the on-disk index into memory. Called after a background ingest so
     # newly embedded papers become queryable without restarting the server.
@@ -116,7 +158,7 @@ async def reload(request: Request):
     return {"status": "reloaded", "vectors": store.size}
 
 
-@app.post("/query")
+@app.post("/query", dependencies=_protected)
 async def query(body: QueryRequest, request: Request):
     retriever: Retriever = request.app.state.retriever
     generator = request.app.state.generator

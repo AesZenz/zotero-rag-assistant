@@ -24,8 +24,18 @@ The task binds ``--host 0.0.0.0`` rather than the uvicorn default of
 ``127.0.0.1``. This is required for the containerised n8n service: a container
 has its own loopback, so n8n reaching the host via ``host.docker.internal``
 arrives on the Mac's gateway address, which a loopback-bound server refuses.
-The cost is that the server is reachable from the local network and has no
-authentication — see Known Limitations in ``README.md``.
+The cost is that the server is reachable from the local network, so every
+endpoint except ``GET /health`` requires a bearer token:
+
+.. code-block:: bash
+
+   curl -X POST http://localhost:8000/sync -H "Authorization: Bearer $API_TOKEN"
+
+The token comes from ``API_TOKEN`` in ``.env``. If it is empty the server
+refuses to start rather than serve the LAN unauthenticated. Missing or wrong
+tokens get ``401``. ``sync_zotero.py`` and ``ingest_papers.py`` read the same
+setting when they call ``/ingest`` and ``/reload``; the n8n workflow sends it
+through a Header Auth credential. See Known Limitations in ``README.md``.
 
 Because the server is supervised by launchd, changing this task's flags
 requires restarting the service; ``--reload`` only watches Python files and
@@ -44,7 +54,8 @@ will not re-bind a socket:
    * - Endpoint
      - Description
    * - ``GET /health``
-     - Liveness check; returns ``{"status": "ok"}``.
+     - Liveness check; returns ``{"status": "ok"}``. The only endpoint that
+       needs no token.
    * - ``POST /ingest``
      - Launches ``scripts/ingest_papers.py --resume`` as a background
        subprocess and returns immediately — the embedding run can take minutes
@@ -67,7 +78,21 @@ will not re-bind a socket:
        backend, and returns ``{"answer": "...", "cost_usd": 0.0, "model": "..."}``.
 
 **Prerequisites:** A populated FAISS index in ``DATA_DIR`` (run
-``pixi run ingest`` first).
+``pixi run ingest`` first) and ``API_TOKEN`` set.
+
+**Relevant environment variables:**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Variable
+     - Description
+   * - ``API_TOKEN``
+     - Required. Bearer token for every endpoint except ``/health``. Generate
+       one with
+       ``pixi run python -c "import secrets; print(secrets.token_urlsafe(32))"``.
+       Changing it means restarting the service and updating the n8n credential.
 
 ``sync-zotero``
 ^^^^^^^^^^^^^^^

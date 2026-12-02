@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     max_tokens_per_response: int = 2000
     max_cost_per_query_usd: float = 0.05
 
+    # HTTP API
+    # Bearer token required on every endpoint except GET /health. The server
+    # binds 0.0.0.0 (so the n8n container can reach it) and refuses to start
+    # while this is empty, rather than serve the LAN unauthenticated.
+    api_token: str = ""
+
     # Paths
     pdf_library_path: str | None = None
     data_dir: str = "./data"

@@ -131,8 +131,18 @@ def _notify_reload() -> None:
     just because nothing is listening.
     """
     try:
-        requests.post("http://localhost:8000/reload", timeout=5)
+        resp = requests.post(
+            "http://localhost:8000/reload",
+            headers={"Authorization": f"Bearer {settings.api_token}"},
+            timeout=5,
+        )
+        # Without this a 401 (token missing or rotated) would log as success
+        # and the new papers would stay invisible until the next restart.
+        resp.raise_for_status()
         logger.info("Notified API to reload index.")
+    except requests.HTTPError as exc:
+        # The API is up but said no — unlike "not running", that needs fixing.
+        logger.warning("Reload notify rejected by API: %s", exc)
     except requests.RequestException as exc:
         logger.info("Reload notify skipped (API not reachable): %s", exc)
 

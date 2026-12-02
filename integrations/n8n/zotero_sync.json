@@ -5,6 +5,8 @@
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:8000/sync",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -14,7 +16,13 @@
         0
       ],
       "id": "599e0166-01a9-473b-81bf-9b689c7fca89",
-      "name": "HTTP Request"
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "replaced-by-re-export",
+          "name": "Zotero RAG API token"
+        }
+      }
     },
     {
       "parameters": {

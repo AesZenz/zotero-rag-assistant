@@ -38,6 +38,7 @@ RAG system for querying ~600 academic PDFs. Learning project — build with unde
 - **Ollama timeout**: `timeout=(10, None)` — 10s connect, no read timeout. Required for slow prefill on the 27B model.
 - **Retrieval goes through `src/retrieval/retriever.py`**: don't call `store.search(embedder.embed_query(...))` in new query paths. Chunk identity is `(source_file, chunk_id)` — `chunk_id` restarts in every paper.
 - **REPL duplication**: the REPL loop in `query_assistant.py` still re-implements `run_query()`'s display/streaming/cost code (retrieval itself is shared).
+- **API requires a bearer token**: every endpoint except `GET /health` checks `Authorization: Bearer <settings.api_token>`; the server refuses to start with an empty `API_TOKEN`. Any new caller of the API (script, workflow, test) must send it, and must check the status code — `requests.post` does not raise on 401.
 - **ChromaDB installed but unused** — safe to ignore.
 
 ## Code Style
