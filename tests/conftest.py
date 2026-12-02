@@ -1,8 +1,3 @@
-import os
-
-# Must be set before any torch/sentence-transformers import to avoid OpenMP bug on Intel Mac
-os.environ.setdefault("OMP_NUM_THREADS", "1")
-
 from pathlib import Path
 
 import faiss

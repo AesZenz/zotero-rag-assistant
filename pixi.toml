@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "RAG system for scientific papers using Claude API and local embeddings"
 authors = ["AesZenz <your.email@example.com>"]
 channels = ["conda-forge"]
-platforms = ["osx-64", "osx-arm64", "linux-64"]
+# pixi assumes macOS 13 unless told otherwise; faiss-cpu ships arm64 wheels only
+# for macOS >= 14, so without the explicit floor it falls back to a source build
+# that needs swig. linux-64 is only for the CI runners.
+platforms = [{ name = "mac-studio", platform = "osx-arm64", macos = "14.0" }, "linux-64"]
 
 [dependencies]
 python = ">=3.10,<3.13"
@@ -22,8 +25,8 @@ langchain-community = ">=0.0.20"
 tiktoken = ">=0.5.0"
 
 # Embeddings (Local)
-sentence-transformers = ">=2.3.0,<2.4.0"
-torch = ">=2.1.0"
+sentence-transformers = ">=5.0.0"
+torch = ">=2.6.0"
 
 # Vector Store
 faiss-cpu = ">=1.7.4"

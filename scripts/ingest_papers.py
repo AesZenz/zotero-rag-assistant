@@ -22,10 +22,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Must be set before any src imports: src.utils.logging reads LOG_FILE at import
-# time, and torch's OpenMP must see OMP_NUM_THREADS before the first encode call.
+# Must be set before any src imports: src.utils.logging reads LOG_FILE at import time.
 os.environ["LOG_FILE"] = "logs/ingestion.log"
-os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 # Import after env setup so Settings() picks up the LOG_FILE override above.

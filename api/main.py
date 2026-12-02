@@ -6,8 +6,6 @@ import os
 import subprocess
 import sys
 
-# Must precede any PyTorch / sentence-transformers imports (OpenMP bug, PyTorch 2.2.x).
-os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import asyncio

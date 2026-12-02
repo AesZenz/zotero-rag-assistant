@@ -25,7 +25,6 @@ import sys
 from datetime import datetime, timezone
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 from src.config import settings
 
