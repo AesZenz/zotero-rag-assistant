@@ -262,10 +262,11 @@ docker compose down       # stop
 
 `restart: unless-stopped` brings the container back after a crash and when Docker Desktop starts — but **Docker Desktop itself must be set to open at login**, or the 6pm trigger never fires.
 
-Two things that trip people up:
+Three things that trip people up:
 
 - **`host.docker.internal`, not `127.0.0.1`.** A container has its own loopback, so `127.0.0.1` from inside n8n means the container, not the Mac. This is also why the `api` pixi task binds `0.0.0.0` (see [Known Limitations](#known-limitations)).
 - **The repo file is an export, not the live workflow.** What executes lives in `~/.n8n/database.sqlite`. Editing `integrations/n8n/zotero_sync.json` does not change the running workflow, and vice versa. After editing in the editor, re-export with **⋯ → Download** and replace the repo copy. To load the repo copy into a fresh n8n: **Workflows → Import from file**.
+- **The HTTP Request node needs the `Zotero RAG API token` credential.** It is a Header Auth credential (Name `Authorization`, Value `Bearer <API_TOKEN>`) stored encrypted in n8n, not in the export — on a fresh n8n, recreate it and select it in the node. A 401 in the execution means a wrong or unselected credential (e.g. n8n's default "quickstart" Header Auth account); "refused the connection" means the API is not running. After rotating `API_TOKEN`, update the credential too.
 
 ### Managing the launchd service
 

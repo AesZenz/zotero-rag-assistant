@@ -73,7 +73,9 @@ needs a service restart:
    * - ``POST /sync``
      - Runs ``scripts/sync_zotero.py`` as a background subprocess (copies new
        PDFs from Zotero, then triggers ``/ingest``). Used by the n8n automation
-       workflow.
+       workflow, which sends the token via its ``Zotero RAG API token``
+       Header Auth credential (Name ``Authorization``, Value
+       ``Bearer <API_TOKEN>``).
    * - ``POST /query``
      - Accepts JSON body ``{"query": "...", "top_k": 5}``. Embeds the query,
        searches the FAISS index, generates an answer via the configured
