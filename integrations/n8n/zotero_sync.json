@@ -1,5 +1,5 @@
 {
-  "name": "Zotero Sync",
+  "name": "[DEV] Zotero Sync",
   "nodes": [
     {
       "parameters": {
@@ -19,7 +19,7 @@
       "name": "HTTP Request",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "replaced-by-re-export",
+          "id": "xzzg8mofyJ1JCk4x",
           "name": "Zotero RAG API token"
         }
       }
@@ -43,11 +43,33 @@
       ],
       "id": "4dc83092-87ab-4365-b892-761035d633ea",
       "name": "Daily 6pm zotero papers ingestion trigger"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -160
+      ],
+      "id": "dddd4f3b-ae5c-4877-aa24-1b638fc50989",
+      "name": "Manual Trigger for Paper Ingestion"
     }
   ],
   "pinData": {},
   "connections": {
     "Daily 6pm zotero papers ingestion trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger for Paper Ingestion": {
       "main": [
         [
           {
@@ -68,7 +90,7 @@
     "timezone": "Europe/Vienna",
     "callerPolicy": "workflowsFromSameOwner"
   },
-  "versionId": "38bbabda-c4a2-4348-8f2e-d75203e146b3",
+  "versionId": "b0fa6d82-0295-4436-af93-4ae6eeeb3b76",
   "meta": {
     "instanceId": "cb073b28d1e2a597bcced8c1bf4c8e04b1265c44350b32fad9c89971ef1ea528"
   },
