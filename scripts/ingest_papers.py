@@ -48,7 +48,6 @@ logger = get_logger(__name__)
 
 DEFAULT_OUTPUT = "data/paper_index.faiss"
 CHECKPOINT_EVERY = 50   # flush buffer + save index every N papers
-EMBEDDING_DIM = 768     # all-mpnet-base-v2 output dimension
 
 
 # ---------------------------------------------------------------------------
@@ -191,6 +190,26 @@ def _print_summary(
 # Main pipeline
 # ---------------------------------------------------------------------------
 
+def _check_dimension_matches(
+    store: FAISSVectorStore,
+    embedder: SentenceTransformerEmbedder,
+    output_path: Path,
+) -> None:
+    """Refuse to resume into an index built with a different embedding model.
+
+    A dimension mismatch would only surface as a FAISS error on the first add,
+    after minutes of parsing; failing here names the actual cause.
+    """
+    if store.embedding_dim == embedder.embedding_dim:
+        return
+    print(
+        f"Error: '{output_path}' holds {store.embedding_dim}-dim vectors but "
+        f"'{embedder.model_name}' produces {embedder.embedding_dim}-dim vectors.\n"
+        "  Ingest into a new --output path instead of --resume."
+    )
+    raise SystemExit(1)
+
+
 def ingest(
     pdf_dir: Path,
     output_path: Path,
@@ -206,19 +225,21 @@ def ingest(
 
     total = len(pdfs)
 
+    # --- Load embedding model eagerly so first-paper latency is clean ---
+    # Loaded before the store because the index dimension comes from the model.
+    embedder = SentenceTransformerEmbedder()
+    embedder._load_model()
+
     # --- Set up vector store ---
-    store = FAISSVectorStore(embedding_dim=EMBEDDING_DIM)
+    store = FAISSVectorStore(embedding_dim=embedder.embedding_dim)
     already_done: set[str] = set()
 
     if resume and output_path.exists():
         logger.info("--resume: loading existing index from '%s'", output_path)
         store = FAISSVectorStore.load(str(output_path))
+        _check_dimension_matches(store, embedder, output_path)
         already_done = _already_indexed(store)
         print(f"Resuming: {len(already_done)} papers already indexed, skipping them.\n")
-
-    # --- Load embedding model eagerly so first-paper latency is clean ---
-    embedder = SentenceTransformerEmbedder()
-    embedder._load_model()
 
     stats = IngestionStats()
     chunk_buffer: list[dict] = []
@@ -340,7 +361,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--batch-size",
         type=int,
-        default=32,
+        default=settings.embedding_batch_size,
         help="Batch size passed to model.encode (chunks per forward pass).",
     )
     parser.add_argument(

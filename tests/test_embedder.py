@@ -3,7 +3,11 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from src.ingestion.embedder import SentenceTransformerEmbedder, embed_chunks
+from src.ingestion.embedder import (
+    SentenceTransformerEmbedder,
+    embed_chunks,
+    resolve_device,
+)
 
 DIM = 768
 
@@ -84,3 +88,18 @@ def test_embed_chunks_adds_embedding_key():
     for chunk in result:
         assert "embedding" in chunk
         assert len(chunk["embedding"]) == DIM
+
+
+def test_resolve_device_passes_explicit_device_through():
+    assert resolve_device("cpu") == "cpu"
+
+
+@pytest.mark.parametrize(
+    ("mps", "cuda", "expected"),
+    [(True, True, "mps"), (False, True, "cuda"), (False, False, "cpu")],
+)
+def test_resolve_device_auto_prefers_mps_then_cuda(mps, cuda, expected):
+    with patch("torch.backends.mps.is_available", return_value=mps), patch(
+        "torch.cuda.is_available", return_value=cuda
+    ):
+        assert resolve_device("auto") == expected

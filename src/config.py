@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Embeddings
     embedding_model: str = "sentence-transformers/all-mpnet-base-v2"
     use_local_embeddings: bool = True
+    # "auto" picks mps > cuda > cpu, so the same code runs on the Mac and on CI.
+    embedding_device: str = "auto"
+    embedding_batch_size: int = 32
 
     # Chunking
     chunk_size: int = 512

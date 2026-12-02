@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from tqdm import tqdm
 
+from src.config import settings
 from src.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -19,22 +20,47 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-_DEFAULT_MODEL = "sentence-transformers/all-mpnet-base-v2"
+
+def resolve_device(requested: str) -> str:
+    """Map the ``embedding_device`` setting to a concrete torch device.
+
+    "auto" prefers the Apple Silicon GPU, then CUDA, then CPU, so the same
+    config works on the Mac Studio and on the Linux CI runners.
+    """
+    if requested != "auto":
+        return requested
+
+    import torch
+
+    if torch.backends.mps.is_available():
+        return "mps"
+    if torch.cuda.is_available():
+        return "cuda"
+    return "cpu"
+
 
 
 class SentenceTransformerEmbedder:
-    """Embed text using a sentence-transformers model on CPU.
+    """Embed text using a sentence-transformers model.
 
     The underlying model is loaded lazily on first use and cached for the
     lifetime of the instance.
 
     Args:
         model_name: HuggingFace model identifier or local path.
-            Defaults to ``sentence-transformers/all-mpnet-base-v2``.
+            Defaults to ``settings.embedding_model``.
+        device: Torch device or "auto". Defaults to ``settings.embedding_device``.
     """
 
-    def __init__(self, model_name: str = _DEFAULT_MODEL) -> None:
-        self.model_name = model_name
+    def __init__(
+        self,
+        model_name: str | None = None,
+        device: str | None = None,
+    ) -> None:
+        # Defaults are read at call time, not as default args, so every caller
+        # follows .env instead of silently pinning the model it was written for.
+        self.model_name = model_name or settings.embedding_model
+        self._requested_device = device or settings.embedding_device
         self._model: SentenceTransformer | None = None
 
     # ------------------------------------------------------------------
@@ -46,9 +72,10 @@ class SentenceTransformerEmbedder:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
-            logger.info("Loading embedding model '%s' on CPU…", self.model_name) # %s is {self.model_name}
+            device = resolve_device(self._requested_device)
+            logger.info("Loading embedding model '%s' on %s…", self.model_name, device)
             t0 = time.perf_counter()
-            self._model = SentenceTransformer(self.model_name, device="cpu")
+            self._model = SentenceTransformer(self.model_name, device=device)
             logger.info(
                 "Model loaded in %.2fs (dim=%d)",
                 time.perf_counter() - t0,
@@ -104,7 +131,7 @@ class SentenceTransformerEmbedder:
             texts,
             convert_to_numpy=True,
             show_progress_bar=False,
-            batch_size=32,
+            batch_size=settings.embedding_batch_size,
         )
 
         elapsed = time.perf_counter() - t0
@@ -156,10 +183,11 @@ def embed_chunks(
         embedder = SentenceTransformerEmbedder()
 
     texts = [chunk["text"] for chunk in chunks]
+    step = settings.embedding_batch_size
 
     embeddings: list[list[float]] = []
-    for i in tqdm(range(0, len(texts), 32), desc="Embedding chunks", unit="batch"):
-        batch = texts[i : i + 32]
+    for i in tqdm(range(0, len(texts), step), desc="Embedding chunks", unit="batch"):
+        batch = texts[i : i + step]
         embeddings.extend(embedder.embed_batch(batch))
 
     for chunk, embedding in zip(chunks, embeddings):

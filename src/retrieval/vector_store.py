@@ -52,6 +52,11 @@ class FAISSVectorStore:
         """Number of vectors currently stored in the index."""
         return self._index.ntotal
 
+    @property
+    def embedding_dim(self) -> int:
+        """Vector dimension this index was built for."""
+        return self._dim
+
     # ------------------------------------------------------------------
     # Mutation
     # ------------------------------------------------------------------
