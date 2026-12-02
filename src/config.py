@@ -43,7 +43,10 @@ class Settings(BaseSettings):
     data_dir: str = "./data"
 
     # Embeddings
-    embedding_model: str = "sentence-transformers/all-mpnet-base-v2"
+    # bge-m3 over all-mpnet-base-v2: golden-set chunk hit@5 64% vs 58%, entity
+    # questions (TORGO, NIRS-X) paper hit@5 83% vs 33%. mpnet also cut 95% of
+    # the 512-token chunks at its 384-token limit; bge-m3 reads up to 8192.
+    embedding_model: str = "BAAI/bge-m3"
     use_local_embeddings: bool = True
     # "auto" picks mps > cuda > cpu, so the same code runs on the Mac and on CI.
     embedding_device: str = "auto"
