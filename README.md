@@ -273,7 +273,7 @@ Two things that trip people up:
 |---|---|---|---|
 | FastAPI server | `com.zotero-rag.api.plist` | `launchctl unload ~/Library/LaunchAgents/com.zotero-rag.api.plist` | `launchctl load ~/Library/LaunchAgents/com.zotero-rag.api.plist` |
 
-To apply a change to the `api` pixi task, restart the service — `uvicorn --reload` watches Python files and will not pick up new command-line flags:
+Any change to the API — code, `.env`, or the `api` task's flags — needs a service restart. The task deliberately runs without `uvicorn --reload`: when startup failed (e.g. empty `API_TOKEN`), the reload watcher stayed alive, so launchd saw the service as running and never restarted it while port 8000 was dead. Without it, a failed startup exits and `KeepAlive` retries.
 
 ```bash
 launchctl kickstart -k gui/$(id -u)/com.zotero-rag.api

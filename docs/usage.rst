@@ -37,9 +37,11 @@ tokens get ``401``. ``sync_zotero.py`` and ``ingest_papers.py`` read the same
 setting when they call ``/ingest`` and ``/reload``; the n8n workflow sends it
 through a Header Auth credential. See Known Limitations in ``README.md``.
 
-Because the server is supervised by launchd, changing this task's flags
-requires restarting the service; ``--reload`` only watches Python files and
-will not re-bind a socket:
+The task runs without ``--reload`` on purpose. With it, a failed startup left
+the reload watcher alive, so launchd considered the service healthy while
+nothing listened on port 8000. Without it, a failed startup exits and launchd's
+``KeepAlive`` retries. The cost is that every change — code, ``.env`` or flags —
+needs a service restart:
 
 .. code-block:: bash
 

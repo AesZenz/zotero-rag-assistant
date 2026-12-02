@@ -1,6 +1,8 @@
 # Project Status
 
 ## Update Log
+- 2026-12-02 — `api` task no longer runs `uvicorn --reload`
+  - **`pixi.toml`**: `--reload` dropped from the `api` task (it dated from the first API commit, `cc515f8`, as a dev convenience, and came along when launchd started running the same task). Found during the token rollout: the API restarted before `API_TOKEN` was saved, refused to start, but the reload watcher process stayed up — launchd reported the job running while port 8000 was dead, so n8n got "connection refused" and nothing retried. Without `--reload` a failed startup exits and `KeepAlive` restarts it. Code and `.env` changes now need `launchctl kickstart -k gui/$(id -u)/com.zotero-rag.api`.
 - 2026-12-02 — bearer-token auth on the API (closes the `0.0.0.0` LAN exposure)
   - **`api/main.py`**: `require_token` dependency on `/ingest`, `/sync`, `/reload` and `/query`; `GET /health` stays open. Expects `Authorization: Bearer <API_TOKEN>`, compared with `secrets.compare_digest` on bytes (a `str` comparison raises on non-ASCII headers, which would have been a 500). Missing, wrong or non-Bearer credentials all get the same `401` with `WWW-Authenticate: Bearer` (`HTTPBearer(auto_error=False)`, so FastAPI's own error does not differ from ours). The lifespan fails closed: an empty `API_TOKEN` raises before the index or embedder loads, so the service cannot come up unauthenticated by accident.
   - **`src/config.py`** / **`.env.example`**: `api_token: str = ""` (empty default keeps CI and imports working; the API itself refuses it).
