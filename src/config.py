@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     # none | low | medium | high. Qwen3.x reasoning shares max_tokens_per_response
     # with the answer, so higher levels need a higher limit; "none" turns thinking
     # off. Non-thinking models (phi4-mini, llama3.2) accept and ignore it.
-    ollama_reasoning_effort: str = "low"
+    # "none" is the default: on the 84-question golden set, "low" scored no more
+    # faithful (Haiku judge, 0.954 vs 0.948) and was ~10s slower per answer.
+    ollama_reasoning_effort: str = "none"
 
     # Anthropic / Claude
     anthropic_api_key: str = ""
