@@ -20,12 +20,16 @@ class Settings(BaseSettings):
 
     # Generation backend
     generation_backend: str = "claude"
-    ollama_model: str = "phi4-mini"
+    ollama_model: str = "qwen3.8:27b-mtp-q8_0"
+    # none | low | medium | high. Qwen3.x reasoning shares max_tokens_per_response
+    # with the answer, so higher levels need a higher limit; "none" turns thinking
+    # off. Non-thinking models (phi4-mini, llama3.2) accept and ignore it.
+    ollama_reasoning_effort: str = "low"
 
     # Anthropic / Claude
     anthropic_api_key: str = ""
     claude_model: str = "claude-sonnet-4-6"
-    max_tokens_per_response: int = 500
+    max_tokens_per_response: int = 2000
     max_cost_per_query_usd: float = 0.05
 
     # Paths

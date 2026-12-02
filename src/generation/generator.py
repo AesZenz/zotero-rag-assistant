@@ -54,8 +54,8 @@ def get_generator():
                 "To start Ollama:\n"
                 "  ollama serve\n"
                 "\n"
-                "To pull the default model (phi4-mini) if you haven't already:\n"
-                "  ollama pull phi4-mini\n"
+                "To pull the default model (qwen3.8:27b-mtp-q8_0) if you haven't already:\n"
+                "  ollama pull qwen3.8:27b-mtp-q8_0\n"
                 "\n"
                 "Then re-run your query."
             )

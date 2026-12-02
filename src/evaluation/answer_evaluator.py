@@ -127,7 +127,9 @@ def evaluate_answers(
             continue
 
         try:
-            gen_result = generator.generate_answer(question_text, chunks, max_tokens=500)
+            gen_result = generator.generate_answer(
+                question_text, chunks, max_tokens=settings.max_tokens_per_response
+            )
             answer = gen_result["answer"]
         except Exception as exc:
             logger.error("Answer generation failed: %s", exc)

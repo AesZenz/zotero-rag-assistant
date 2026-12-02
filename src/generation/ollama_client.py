@@ -64,11 +64,18 @@ class _Usage:
         self.output_tokens = output_tokens
 
 
+# OpenAI finish_reason -> Anthropic stop_reason, so callers check one vocabulary.
+_STOP_REASONS = {"length": "max_tokens", "stop": "end_turn"}
+
+
 class _FinalMessage:
     """Returned by _OllamaStream.get_final_message(), mirrors anthropic's Message."""
 
-    def __init__(self, input_tokens: int, output_tokens: int) -> None:
+    def __init__(
+        self, input_tokens: int, output_tokens: int, stop_reason: str | None = None
+    ) -> None:
         self.usage = _Usage(input_tokens, output_tokens)
+        self.stop_reason = stop_reason
 
 
 class _OllamaStream:
@@ -89,6 +96,7 @@ class _OllamaStream:
         self._response = response
         self._input_tokens  = 0
         self._output_tokens = 0
+        self._stop_reason: str | None = None
 
     def __enter__(self) -> "_OllamaStream":
         return self
@@ -123,6 +131,9 @@ class _OllamaStream:
                 self._output_tokens = usage.get("completion_tokens", 0)
 
             choices = chunk.get("choices", [])
+            if choices and choices[0].get("finish_reason"):
+                finish = choices[0]["finish_reason"]
+                self._stop_reason = _STOP_REASONS.get(finish, finish)
             if choices:
                 delta = choices[0].get("delta", {})
                 text  = delta.get("content") or ""
@@ -131,7 +142,7 @@ class _OllamaStream:
 
     def get_final_message(self) -> _FinalMessage:
         """Return usage statistics after the stream has been consumed."""
-        return _FinalMessage(self._input_tokens, self._output_tokens)
+        return _FinalMessage(self._input_tokens, self._output_tokens, self._stop_reason)
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +160,7 @@ class OllamaClient:
 
     Args:
         model: Ollama model tag. Falls back to ``OLLAMA_MODEL`` env var,
-            then ``phi4-mini``.
+            then ``qwen3.8:27b-mtp-q8_0``.
         base_url: Ollama server base URL (default: http://localhost:11434).
     """
 
@@ -189,6 +200,19 @@ class OllamaClient:
             {"role": "system", "content": _SYSTEM_PROMPT},
             {"role": "user",   "content": user_content},
         ]
+
+    def _base_payload(self, messages: list[dict], max_tokens: int) -> dict:
+        """Fields shared by the streaming and non-streaming requests.
+
+        Ollama's /v1 endpoint ignores its native ``think`` flag; it only
+        honours the OpenAI-style ``reasoning_effort``.
+        """
+        return {
+            "model":            self.model,
+            "messages":         messages,
+            "max_tokens":       max_tokens,
+            "reasoning_effort": settings.ollama_reasoning_effort,
+        }
 
     # ------------------------------------------------------------------
     # Health check
@@ -252,10 +276,8 @@ class OllamaClient:
         )
 
         payload = {
-            "model":      self.model,
-            "messages":   messages,
-            "max_tokens": max_tokens,
-            "stream":     False,
+            **self._base_payload(messages, max_tokens),
+            "stream": False,
         }
 
         try:
@@ -334,9 +356,7 @@ class OllamaClient:
         messages = self._build_messages(query, context_chunks)
 
         payload = {
-            "model":          self.model,
-            "messages":       messages,
-            "max_tokens":     max_tokens,
+            **self._base_payload(messages, max_tokens),
             "stream":         True,
             "stream_options": {"include_usage": True},
         }

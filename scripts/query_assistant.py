@@ -67,6 +67,21 @@ YELLOW = lambda t: _c("33", t)
 # Query logging
 # ---------------------------------------------------------------------------
 
+def _print_stop_notice(final: object) -> None:
+    """Say why an answer ended early instead of letting it stop mid-sentence.
+
+    With thinking on, the reasoning shares max_tokens with the answer, so a
+    truncated answer is a real possibility rather than an edge case.
+    """
+    stop_reason = getattr(final, "stop_reason", None)
+    if stop_reason == "max_tokens":
+        print()
+        print(YELLOW("(answer cut off at max tokens: raise MAX_TOKENS_PER_RESPONSE)"))
+    elif stop_reason == "refusal":
+        print()
+        print(YELLOW("(the model declined to answer this question)"))
+
+
 def _log_query(
     query: str,
     model: str,
@@ -161,6 +176,7 @@ def run_query(
                 print(text, end="", flush=True)
                 answer_parts.append(text)
             final = stream.get_final_message()
+        _print_stop_notice(final)
 
         total_input_tokens = final.usage.input_tokens
         total_output_tokens = final.usage.output_tokens
@@ -326,6 +342,7 @@ def main() -> None:
                     print(text, end="", flush=True)
                     repl_answer_parts.append(text)
                 final = stream.get_final_message()
+            _print_stop_notice(final)
             repl_latency = time.monotonic() - t0
 
             in_tok = final.usage.input_tokens
