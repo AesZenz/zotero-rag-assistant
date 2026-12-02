@@ -14,8 +14,6 @@ No LLM calls — fully deterministic.
 
 from __future__ import annotations
 
-import math
-
 from src.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -51,11 +49,13 @@ def evaluate_retrieval(
         - ``n_found`` (int): Questions where the source chunk was in top-K.
         - ``per_question`` (list[dict]): Per-question detail rows.
     """
-    if decompose:
-        from src.retrieval.query_decomposer import decompose_query
-        logger.info("Retrieval eval running with query decomposition (model=%s)", decomposition_model)
-    else:
-        logger.info("Retrieval eval running without query decomposition")
+    from src.retrieval.retriever import Retriever, retrieve
+
+    retriever = Retriever(vector_store, embedder)
+    logger.info(
+        "Retrieval eval: mode=%s, decomposition=%s", retriever.mode,
+        f"on (model={decomposition_model})" if decompose else "off",
+    )
 
     per_question: list[dict] = []
 
@@ -64,18 +64,10 @@ def evaluate_retrieval(
         source_filename = q["source_filename"]
         chunk_index     = q["chunk_index"]
 
-        if decompose:
-            sub_questions = decompose_query(question_text, api_key, model=decomposition_model)
-            chunks_per_sub = math.ceil(top_k / len(sub_questions))
-            seen: dict[str, dict] = {}
-            for sq in sub_questions:
-                for chunk in vector_store.search(embedder.embed_query(sq), top_k=chunks_per_sub):
-                    cid = str(chunk.get("chunk_id", id(chunk)))
-                    if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
-                        seen[cid] = chunk
-            results = sorted(seen.values(), key=lambda c: c.get("score", 0.0), reverse=True)
-        else:
-            results = vector_store.search(embedder.embed_query(question_text), top_k=top_k)
+        results = retrieve(
+            retriever, question_text, top_k,
+            decompose=decompose, api_key=api_key, decomposition_model=decomposition_model,
+        )
 
         found_rank: int | None = None
         for rank, result in enumerate(results, start=1):

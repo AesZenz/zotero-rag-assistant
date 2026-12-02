@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from src.config import settings
 from src.generation.generator import get_generator
 from src.ingestion.embedder import SentenceTransformerEmbedder
+from src.retrieval.retriever import Retriever
 from src.retrieval.vector_store import FAISSVectorStore
 
 
@@ -45,9 +46,10 @@ def _child_log() -> Any:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.store = FAISSVectorStore.load(_index_path())
-    app.state.store.check_embedding_model(settings.embedding_model)
+    store = FAISSVectorStore.load(_index_path())
+    store.check_embedding_model(settings.embedding_model)
     app.state.embedder = SentenceTransformerEmbedder(settings.embedding_model)
+    app.state.retriever = Retriever(store, app.state.embedder)
     app.state.generator = get_generator()
     yield
 
@@ -109,19 +111,18 @@ async def reload(request: Request):
     store = FAISSVectorStore.load(_index_path())
     # Checked before swapping in, so a mismatched rebuild keeps the old index serving.
     store.check_embedding_model(request.app.state.embedder.model_name)
-    request.app.state.store = store
+    # A new Retriever rebuilds BM25 too, so keyword search covers the new papers.
+    request.app.state.retriever = Retriever(store, request.app.state.embedder)
     return {"status": "reloaded", "vectors": store.size}
 
 
 @app.post("/query")
 async def query(body: QueryRequest, request: Request):
-    store: FAISSVectorStore = request.app.state.store
-    embedder: SentenceTransformerEmbedder = request.app.state.embedder
+    retriever: Retriever = request.app.state.retriever
     generator = request.app.state.generator
 
     def _run() -> dict[str, Any]:
-        embedding = embedder.embed_query(body.query)
-        chunks = store.search(embedding, top_k=body.top_k)
+        chunks = retriever.search(body.query, top_k=body.top_k)
         return generator.generate_answer(
             body.query,
             chunks,

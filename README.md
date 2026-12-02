@@ -24,7 +24,7 @@ $ pixi run query "What does the literature say about working memory and fluid in
 ![Architecture](docs/architecture_gh_opt.svg)
 
 **Ingestion:** PDFs are parsed with PyMuPDF, split into 512-token sliding-window chunks (50-token overlap, tiktoken `cl100k_base`), filtered for noise (reference lists, affiliations, funding blocks — ~45% of chunks dropped), then embedded with `BAAI/bge-m3` (1024-dim, batch inference on the Apple GPU via MPS).  
-**Retrieval:** embeddings are stored in a FAISS `IndexFlatIP` index with L2-normalised cosine similarity; an optional query decomposer splits complex queries into sub-questions via Claude before merging and deduplicating results.  
+**Retrieval:** embeddings are stored in a FAISS `IndexFlatIP` index with L2-normalised cosine similarity; optionally fused with BM25 keyword search (`RETRIEVAL_MODE=hybrid`, Reciprocal Rank Fusion); an optional query decomposer splits complex queries into sub-questions via Claude before merging and deduplicating results.  
 **Generation:** a backend selector routes to either the Anthropic API (`claude_client.py`, cost tracked per query) or a local Ollama instance (`ollama_client.py`).  
 **Evaluation:** question generation from index chunks via Claude, retrieval metrics (Precision@K / Recall@K / MRR), and answer quality scoring (faithfulness + answer relevancy) via Claude-as-judge (`answer_evaluator.py`).
 
@@ -61,6 +61,7 @@ All layers are independently testable. The pipeline was built one component at a
 | Noise filter | `src/ingestion/noise_filter.py` | ✅ complete |
 | Embedder | `src/ingestion/embedder.py` | ✅ complete |
 | FAISS vector store | `src/retrieval/vector_store.py` | ✅ complete |
+| Retriever (dense / hybrid BM25 + RRF) | `src/retrieval/retriever.py` | ✅ complete (hybrid opt-in) |
 | Query decomposer | `src/retrieval/query_decomposer.py` | ✅ complete (off by default) |
 | Claude generation layer | `src/generation/claude_client.py` | ✅ complete |
 | Ollama generation layer | `src/generation/ollama_client.py` | ✅ complete |
@@ -178,6 +179,7 @@ CHUNK_OVERLAP=50
 TOP_K_CHUNKS=5
 MAX_TOKENS_PER_RESPONSE=2000     # includes thinking tokens
 USE_LOCAL_EMBEDDINGS=true
+RETRIEVAL_MODE=dense             # or 'hybrid': BM25 keyword + dense, fused with RRF
 QUERY_DECOMPOSITION=false        # set true to split complex queries into sub-questions
 QUERY_DECOMPOSITION_MODEL=claude-haiku-4-5-20251001
 ```
@@ -196,7 +198,7 @@ QUERY_DECOMPOSITION_MODEL=claude-haiku-4-5-20251001
 
 ## Testing
 
-A pytest suite covers all core modules. 74 tests, all passing.
+A pytest suite covers all core modules. 85 tests, all passing.
 
 ```bash
 # Unit tests only (excludes integration test)
@@ -221,8 +223,9 @@ pixi run test-cov
 | `test_claude_client.py` | Reasoning-effort mapping, refusal handling, server-side fallback params |
 | `test_ollama_client.py` | `reasoning_effort` sent in both streaming and non-streaming payloads |
 | `test_config.py` | Env-var override, field types, `ValidationError` on invalid input |
+| `test_retriever.py` | BM25 tokenizer, RRF fusion, keyword match surfacing in hybrid mode, dense passthrough |
 | `test_query_decomposer.py` | Valid JSON parsing, malformed/empty fallback to original query (Anthropic mocked) |
-| `test_query_pipeline.py` | Decomposition retrieval budget: full `top_k` per sub-question, dedup keeps max score, descending sort |
+| `test_query_pipeline.py` | `retrieve()` with decomposition: full `top_k` per sub-question, dedup per (paper, chunk) keeps max score, descending sort |
 | `test_integration.py` | Full parse → chunk → filter → embed → FAISS → search round-trip (`@pytest.mark.integration`) |
 
 > The integration test uses a deterministic mock embedder so no real model is loaded.
@@ -280,7 +283,7 @@ n8n no longer has a plist — its logs come from `docker compose logs n8n`.
 
 - **Verify and expand test suite** — manual review of generated tests; add edge cases as gaps are found
 - **Reranking** — cross-encoder reranking post-retrieval for higher precision (though for the current DB size, precision is good enough)
-- **Hybrid BM25 + dense retrieval** — keyword search fused with the embeddings (Reciprocal Rank Fusion) to catch exact names, acronyms and numbers that dense retrieval blurs
+- **Hybrid retrieval as default** — built (`src/retrieval/retriever.py`, `RETRIEVAL_MODE=hybrid`): BM25 keyword search fused with the embeddings via Reciprocal Rank Fusion. It helps exact-name questions (entity chunk hit@5 17% → 50%) but displaced the TORGO paper on an overview query, so it stays opt-in until field-tested
 - **Matryoshka Embeddings** - Deferred for now; maybe worth considering if index grows to 100K+ vectors (currently ~34K vectors in FAISS index) and two-stage retrieval needs to be considered for better latency.
 ---
 

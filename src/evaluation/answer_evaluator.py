@@ -113,15 +113,17 @@ def evaluate_answers(
         List of result dicts with keys: ``question``, ``answer``,
         ``contexts_used``, ``faithfulness``, ``answer_relevancy``, ``reasoning``.
     """
+    from src.retrieval.retriever import Retriever
+
     resolved_key = api_key or settings.anthropic_api_key
+    retriever = Retriever(vector_store, embedder)
     results: list[dict] = []
 
     for i, q in enumerate(eval_questions, start=1):
         question_text = q["question"]
         logger.info("Evaluating answer %d/%d: %.60s…", i, len(eval_questions), question_text)
 
-        query_embedding = embedder.embed_query(question_text)
-        chunks = vector_store.search(query_embedding, top_k=top_k)
+        chunks = retriever.search(question_text, top_k=top_k)
         if not chunks:
             logger.warning("No chunks retrieved for: %s", question_text[:80])
             continue

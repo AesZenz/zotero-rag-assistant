@@ -18,9 +18,10 @@ RAG system for querying ~600 academic PDFs. Learning project — build with unde
 |---|---|---|
 | Ingestion | `src/ingestion/` | PyMuPDF → tiktoken chunker (512/50) → noise filter → embedder |
 | Embedder | `src/ingestion/embedder.py` | `BAAI/bge-m3`, 1024-dim; model/device/batch from settings; `embed_query()` for queries, `embed_batch()` for chunks |
+| Retrieval | `src/retrieval/retriever.py` | `Retriever.search()` / `retrieve()` — the only query path (CLI, API, evaluators). `RETRIEVAL_MODE=dense` (default) or `hybrid` (BM25 + RRF) |
 | Vector store | `src/retrieval/vector_store.py` | FAISS `IndexFlatIP` + `.meta.json` (chunks) + `.info.json` (embedding model), ~34K vectors |
 | Generation | `src/generation/` | `get_generator()` factory; backends: `claude` (Sonnet 5.5) or `ollama` (Qwen3.8 27B) |
-| Config | `src/config.py` | Single `settings` singleton, 27 typed fields |
+| Config | `src/config.py` | Single `settings` singleton, 30 typed fields |
 | Evaluation | `src/evaluation/` | Retrieval metrics + Claude-as-judge faithfulness |
 | Scripts | `scripts/` | `query_assistant.py`, `ingest_papers.py`, `reembed_index.py`, `run_evaluation.py` |
 | CI | `.github/workflows/tests.yml` | `unit` + `integration` jobs on `ubuntu-latest` via setup-pixi; no secrets — all external clients mocked |
@@ -33,9 +34,10 @@ RAG system for querying ~600 academic PDFs. Learning project — build with unde
 - **FAISS flat index**: `IndexFlatIP` is correct at ~34K vectors. Do not suggest IVF.
 - **`linux-64` in `pixi.toml` platforms**: only there for the CI runners — this machine never uses it. Removing it breaks every workflow run; keep `pixi.lock` resolved for it.
 - **Vectors normalised twice**: `faiss.normalize_L2()` called at write and query time. bge-m3 already outputs unit vectors; this is a safety net — leave it.
-- **Query decomposition is OFF** (`QUERY_DECOMPOSITION=false`). It made retrieval *worse* because `math.ceil(top_k / n_sub)` starves each sub-question. Don't re-enable without fixing the budget logic first.
+- **Query decomposition is OFF** (`QUERY_DECOMPOSITION=false`). Each sub-question now gets the full `top_k`; not re-evaluated since that fix.
 - **Ollama timeout**: `timeout=(10, None)` — 10s connect, no read timeout. Required for slow prefill on the 27B model.
-- **REPL duplication**: decomposition+dedup logic is copy-pasted between `run_query()` and the inline REPL loop. Fix both if touching retrieval.
+- **Retrieval goes through `src/retrieval/retriever.py`**: don't call `store.search(embedder.embed_query(...))` in new query paths. Chunk identity is `(source_file, chunk_id)` — `chunk_id` restarts in every paper.
+- **REPL duplication**: the REPL loop in `query_assistant.py` still re-implements `run_query()`'s display/streaming/cost code (retrieval itself is shared).
 - **ChromaDB installed but unused** — safe to ignore.
 
 ## Code Style
@@ -50,5 +52,4 @@ RAG system for querying ~600 academic PDFs. Learning project — build with unde
 - Do not add `load_dotenv()` anywhere.
 - Do not use `os.getenv()` — always `settings.<field>`.
 - Do not suggest IVF index.
-- Do not re-enable query decomposition without fixing the per-sub budget.
 - Do not read `PROJECT_STATUS.md` unless explicitly asked — it's a changelog, not active context.

@@ -70,6 +70,7 @@ jupyter = ">=1.0.0"
 jupyterlab = ">=4.0.0"
 matplotlib = ">=3.8.0"
 seaborn = ">=0.13.0"
+bm25s = ">=0.2"
 
 [tasks]
 setup = "python -c 'import nltk; nltk.download(\"punkt\"); nltk.download(\"stopwords\")'"

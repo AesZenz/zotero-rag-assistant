@@ -158,16 +158,8 @@ class FAISSVectorStore:
         """
         if self._index.ntotal == 0:
             raise ValueError("The index is empty — add chunks before searching")
-        if len(query_embedding) != self._dim:
-            raise ValueError(
-                f"Query embedding dim {len(query_embedding)} != index dim {self._dim}"
-            )
 
-        k = min(top_k, self._index.ntotal)
-        query = np.array([query_embedding], dtype=np.float32)
-        faiss.normalize_L2(query)
-
-        scores, indices = self._index.search(query, k)
+        scores, indices = self._index.search(self._query_vector(query_embedding), min(top_k, self._index.ntotal))
 
         results: list[dict[str, Any]] = []
         for score, idx in zip(scores[0], indices[0]):
@@ -181,6 +173,39 @@ class FAISSVectorStore:
 
         logger.debug("Search returned %d results (top_k=%d)", len(results), top_k)
         return results
+
+    def search_ids(self, query_embedding: list[float], top_k: int) -> list[int]:
+        """Like :meth:`search`, but only the index positions, best first.
+
+        Used by hybrid retrieval, which ranks positions before it needs metadata.
+        """
+        if self._index.ntotal == 0:
+            raise ValueError("The index is empty — add chunks before searching")
+        _, indices = self._index.search(self._query_vector(query_embedding), min(top_k, self._index.ntotal))
+        return [int(i) for i in indices[0] if i != -1]
+
+    def get(self, ids: list[int], query_embedding: list[float]) -> list[dict[str, Any]]:
+        """Metadata for index positions *ids*, each with its cosine ``score``.
+
+        The score is computed against the stored vectors, so chunks found by a
+        different ranker (BM25) still report a comparable similarity.
+        """
+        if not ids:
+            return []
+        vectors = self._index.reconstruct_batch(np.array(ids, dtype=np.int64))
+        scores = vectors @ self._query_vector(query_embedding)[0]
+        return [
+            {**self._metadata[i], "score": float(score)} for i, score in zip(ids, scores)
+        ]
+
+    def _query_vector(self, query_embedding: list[float]) -> np.ndarray:
+        if len(query_embedding) != self._dim:
+            raise ValueError(
+                f"Query embedding dim {len(query_embedding)} != index dim {self._dim}"
+            )
+        query = np.array([query_embedding], dtype=np.float32)
+        faiss.normalize_L2(query)
+        return query
 
     # ------------------------------------------------------------------
     # Persistence

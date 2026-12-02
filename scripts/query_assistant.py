@@ -28,8 +28,8 @@ os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 from src.config import settings
 from src.ingestion.embedder import SentenceTransformerEmbedder
+from src.retrieval.retriever import Retriever, retrieve
 from src.retrieval.vector_store import FAISSVectorStore
-from src.retrieval.query_decomposer import decompose_query
 from src.generation.generator import get_generator
 from src.utils.logging import get_logger
 
@@ -119,10 +119,19 @@ def _log_query(
 # Core pipeline
 # ---------------------------------------------------------------------------
 
+def _retrieve(retriever: Retriever, question: str, top_k: int) -> list[dict]:
+    """Shared by single-shot and REPL so the two paths cannot drift apart."""
+    return retrieve(
+        retriever, question, top_k,
+        decompose=_DECOMPOSITION_ENABLED,
+        api_key=settings.anthropic_api_key,
+        decomposition_model=_DECOMPOSITION_MODEL,
+    )
+
+
 def run_query(
     question: str,
-    store: FAISSVectorStore,
-    embedder: SentenceTransformerEmbedder,
+    retriever: Retriever,
     generator: ClaudeGenerator,
     top_k: int = DEFAULT_TOP_K,
     max_tokens: int = DEFAULT_MAX_TOKENS,
@@ -130,20 +139,8 @@ def run_query(
 ) -> None:
     """Execute the full RAG pipeline for a single question and print results."""
 
-    # 1. Embed query and retrieve context
-    api_key = settings.anthropic_api_key
-    if _DECOMPOSITION_ENABLED:
-        sub_questions = decompose_query(question, api_key, model=_DECOMPOSITION_MODEL)
-        logger.info("Query decomposed into %d sub-questions: %s", len(sub_questions), sub_questions)
-        seen: dict[str, dict] = {}
-        for sq in sub_questions:
-            for chunk in store.search(embedder.embed_query(sq), top_k=top_k):
-                cid = str(chunk.get("chunk_id", id(chunk)))
-                if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
-                    seen[cid] = chunk
-        results = sorted(seen.values(), key=lambda c: c.get("score", 0.0), reverse=True)
-    else:
-        results = store.search(embedder.embed_query(question), top_k=top_k)
+    # 1. Retrieve context
+    results = _retrieve(retriever, question, top_k)
 
     if not results:
         print(YELLOW("No relevant chunks found in the index."))
@@ -263,6 +260,8 @@ def main() -> None:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
     print(DIM(f"Embedder ready ({embedder.model_name})"))
+    retriever = Retriever(store, embedder)
+    print(DIM(f"Retrieval mode: {retriever.mode}"))
 
     backend = settings.generation_backend.strip().lower()
     print(DIM(f"Initialising {backend} generator…"))
@@ -275,8 +274,7 @@ def main() -> None:
         print(BOLD(CYAN(f"Q: {args.question}")))
         run_query(
             args.question,
-            store,
-            embedder,
+            retriever,
             generator,
             top_k=args.top_k,
             max_tokens=args.max_tokens,
@@ -307,19 +305,7 @@ def main() -> None:
             break
 
         # Run query and capture cost for session total
-        api_key = settings.anthropic_api_key
-        if _DECOMPOSITION_ENABLED:
-            sub_questions = decompose_query(question, api_key, model=_DECOMPOSITION_MODEL)
-            logger.info("Query decomposed into %d sub-questions: %s", len(sub_questions), sub_questions)
-            seen: dict[str, dict] = {}
-            for sq in sub_questions:
-                for chunk in store.search(embedder.embed_query(sq), top_k=args.top_k):
-                    cid = str(chunk.get("chunk_id", id(chunk)))
-                    if cid not in seen or chunk.get("score", 0.0) > seen[cid].get("score", 0.0):
-                        seen[cid] = chunk
-            results = sorted(seen.values(), key=lambda c: c.get("score", 0.0), reverse=True)
-        else:
-            results = store.search(embedder.embed_query(question), top_k=args.top_k)
+        results = _retrieve(retriever, question, args.top_k)
 
         if not results:
             print(YELLOW("No relevant chunks found for this query.\n"))

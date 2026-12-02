@@ -58,6 +58,16 @@ class Settings(BaseSettings):
 
     # Retrieval
     top_k_chunks: int = 5
+    # "hybrid" fuses dense (FAISS) and keyword (BM25) rankings with Reciprocal
+    # Rank Fusion; "dense" is embeddings only. hybrid_candidates is how deep
+    # each ranker looks before fusing; rrf_k is the RRF damping constant.
+    # Default stays "dense": hybrid gained on the golden set (chunk hit@5
+    # 64.3% -> 66.7%, MRR 0.535 -> 0.587) and on exact-name questions, but
+    # pushed the TORGO paper out of the top 5 for "overview of the TORGO
+    # dataset" in favour of papers that merely use it. Field-test before switching.
+    retrieval_mode: str = "dense"
+    hybrid_candidates: int = 50
+    rrf_k: int = 60
     use_reranking: bool = False
 
     # Query decomposition

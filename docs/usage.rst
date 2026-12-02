@@ -215,6 +215,14 @@ terminal.
      - Soft cost cap per query in USD (default: ``0.05``).
    * - ``TOP_K_CHUNKS``
      - Number of chunks to retrieve per query (default: ``5``).
+   * - ``RETRIEVAL_MODE``
+     - ``dense`` (default) or ``hybrid``. Hybrid also runs BM25 keyword search
+       over the chunk texts (built in memory at startup, ~4s) and fuses both
+       rankings with Reciprocal Rank Fusion. Helps exact names and acronyms;
+       can rank papers that merely mention a term above the paper about it.
+   * - ``HYBRID_CANDIDATES`` / ``RRF_K``
+     - How deep each ranker looks before fusing (default ``50``) and the RRF
+       damping constant (default ``60``).
 
 **Prerequisites:** A populated FAISS index in ``DATA_DIR`` (run ``pixi run ingest`` first).
 
