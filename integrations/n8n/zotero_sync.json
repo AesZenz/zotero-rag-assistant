@@ -29,9 +29,9 @@
         "rule": {
           "interval": [
             {
-              "triggerAtHour": 18
-            },
-            {}
+              "field": "hours",
+              "hoursInterval": 1
+            }
           ]
         }
       },
@@ -42,7 +42,7 @@
         0
       ],
       "id": "4dc83092-87ab-4365-b892-761035d633ea",
-      "name": "Daily 6pm zotero papers ingestion trigger"
+      "name": "Hourly Zotero sync trigger"
     },
     {
       "parameters": {},
@@ -58,7 +58,7 @@
   ],
   "pinData": {},
   "connections": {
-    "Daily 6pm zotero papers ingestion trigger": {
+    "Manual Trigger for Paper Ingestion": {
       "main": [
         [
           {
@@ -69,7 +69,7 @@
         ]
       ]
     },
-    "Manual Trigger for Paper Ingestion": {
+    "Hourly Zotero sync trigger": {
       "main": [
         [
           {

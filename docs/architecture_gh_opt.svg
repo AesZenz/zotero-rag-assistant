@@ -246,7 +246,7 @@
   <text x="215" y="1041" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">launchd (LaunchAgents/)</text>
   <text x="215" y="1057" text-anchor="middle" font-size="11" fill="#444441">api.plist starts on login · n8n via Docker Compose</text>
   <text x="575" y="1041" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">integrations/n8n/zotero_sync.json</text>
-  <text x="575" y="1057" text-anchor="middle" font-size="11" fill="#444441">Schedule Trigger daily 6pm → POST /sync</text>
+  <text x="575" y="1057" text-anchor="middle" font-size="11" fill="#444441">Schedule Trigger hourly → POST /sync</text>
 
   <!-- LEGEND -->
   <rect x="40" y="1086" width="10" height="10" rx="2" fill="#1D9E75"/>

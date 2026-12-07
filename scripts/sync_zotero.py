@@ -38,6 +38,10 @@ JOIN itemAttachments ia ON i.itemID = ia.parentItemID
 JOIN items ia_item ON ia.itemID = ia_item.itemID
 WHERE ia.contentType = 'application/pdf'
 AND ia.path LIKE 'storage:%'
+-- Zotero's "delete" only moves items to the trash (deletedItems); the rows stay
+-- until the trash is emptied, so trashed papers must be excluded explicitly.
+AND i.itemID NOT IN (SELECT itemID FROM deletedItems)
+AND ia.itemID NOT IN (SELECT itemID FROM deletedItems)
 AND c.collectionID IN (
     SELECT collectionID FROM collections
     WHERE collectionName = ?

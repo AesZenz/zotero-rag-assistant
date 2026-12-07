@@ -249,7 +249,7 @@ The API server runs as a launchd user agent; n8n runs as a Docker Compose servic
 
 ### n8n workflow automation
 
-An n8n workflow (`integrations/n8n/zotero_sync.json`) runs daily at 6pm and POSTs to `http://host.docker.internal:8000/sync`, triggering the full Zotero → PDF copy → re-index pipeline with no manual intervention. To view or edit the workflow, open the n8n editor at `http://localhost:5678`.
+An n8n workflow (`integrations/n8n/zotero_sync.json`) runs every hour and POSTs to `http://host.docker.internal:8000/sync`, triggering the full Zotero → PDF copy → re-index pipeline with no manual intervention. A run that finds no new PDFs exits in about a second without ingesting. Hourly rather than a fixed daily time because Docker Desktop's VM is paused while the Mac sleeps: n8n's timers stop counting, so a once-a-day run drifts late by the sleep time and is skipped if the Mac is asleep again by then. An hourly rule only shifts the next run. To view or edit the workflow, open the n8n editor at `http://localhost:5678`.
 
 n8n is defined in `docker-compose.yml` (image pinned to `n8nio/n8n:2.8.4`, bind-mounting the real `~/.n8n`):
 
@@ -260,12 +260,13 @@ docker compose logs -f n8n
 docker compose down       # stop
 ```
 
-`restart: unless-stopped` brings the container back after a crash and when Docker Desktop starts — but **Docker Desktop itself must be set to open at login**, or the 6pm trigger never fires.
+`restart: unless-stopped` brings the container back after a crash and when Docker Desktop starts — but **Docker Desktop itself must be set to open at login**, or the hourly trigger never fires.
 
-Three things that trip people up:
+Four things that trip people up:
 
 - **`host.docker.internal`, not `127.0.0.1`.** A container has its own loopback, so `127.0.0.1` from inside n8n means the container, not the Mac. This is also why the `api` pixi task binds `0.0.0.0` (see [Known Limitations](#known-limitations)).
-- **The repo file is an export, not the live workflow.** What executes lives in `~/.n8n/database.sqlite`. Editing `integrations/n8n/zotero_sync.json` does not change the running workflow, and vice versa. After editing in the editor, re-export with **⋯ → Download** and replace the repo copy. To load the repo copy into a fresh n8n: **Workflows → Import from file**.
+- **The repo file is an export, not the live workflow.** What executes lives in `~/.n8n/database.sqlite`. Editing `integrations/n8n/zotero_sync.json` does not change the running workflow, and vice versa. After editing in the editor, re-export with **⋯ → Download** and replace the repo copy. To load the repo copy into a fresh n8n: **Workflows → Import from file**. To push an edited repo copy into the running container without the UI: `docker cp integrations/n8n/zotero_sync.json zotero-rag-n8n:/tmp/z.json`, then `docker exec zotero-rag-n8n n8n import:workflow --input=/tmp/z.json` (this deactivates the workflow), `docker exec zotero-rag-n8n n8n publish:workflow --id=b5AQiD9y0BV0Ab4B`, and `docker restart zotero-rag-n8n` — the CLI writes the database, but a running n8n only picks up the new schedule on restart.
+- **Deleting a paper in Zotero only trashes it.** `sync_zotero.py` skips trashed items (Zotero's `deletedItems` table), so they are never copied. Papers already ingested before being trashed stay in the index and in `data/`; nothing removes them automatically.
 - **The HTTP Request node needs the `Zotero RAG API token` credential.** It is a Header Auth credential (Name `Authorization`, Value `Bearer <API_TOKEN>`) stored encrypted in n8n, not in the export — on a fresh n8n, recreate it and select it in the node. A 401 in the execution means a wrong or unselected credential (e.g. n8n's default "quickstart" Header Auth account); "refused the connection" means the API is not running. After rotating `API_TOKEN`, update the credential too.
 
 ### Managing the launchd service

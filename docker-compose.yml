@@ -23,9 +23,10 @@ services:
       - "5678:5678"
 
     environment:
-      # Containers default to UTC. The Schedule Trigger fires on the container's
-      # clock, so without these the "daily 6pm" run would silently happen at
-      # 6pm UTC -- an hour or two off local, depending on DST.
+      # Containers default to UTC. Schedule rules with a time of day fire on the
+      # container's clock, so without these a "6pm" rule would silently run at
+      # 6pm UTC -- an hour or two off local, depending on DST. (Zotero Sync is
+      # hourly now, so it does not depend on this, but future workflows will.)
       # TZ sets the OS clock; GENERIC_TIMEZONE is what n8n's own scheduler reads.
       # Both are needed, and both must match the Mac (Europe/Vienna).
       - TZ=Europe/Vienna
